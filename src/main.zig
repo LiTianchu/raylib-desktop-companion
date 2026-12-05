@@ -1,5 +1,7 @@
 const std = @import("std");
 const rl = @import("raylib");
+const Vehicle = @import("vehicle.zig").Vehicle;
+const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
 extern "user32" fn SystemParametersInfoW(action: c_uint, param: c_uint, pv: ?*anyopaque, ini: c_uint) callconv(.winapi) c_int;
 extern "user32" fn GetAsyncKeyState(vKey: c_int) callconv(.winapi) c_short;
@@ -28,7 +30,7 @@ fn anyKeyDown() bool {
 pub fn main(init: std.process.Init) anyerror!void {
     // Initialization
     //--------------------------------------------------------------------------------------
-    _ = init.gpa;
+    const gpa = init.gpa;
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -55,12 +57,20 @@ pub fn main(init: std.process.Init) anyerror!void {
     std.debug.print("Begin game loop...", .{});
     var was_key_down = false;
     var left_paw = false;
+
+    // vehicle object
+    const move_speed: f32 = 1;
+    const initial_fuel: f32 = 0.5;
+    const fuel_reduce_speed: f32 = 0.1;
+    var vehicle: Vehicle = Vehicle.init(move_speed, initial_fuel, fuel_reduce_speed);
+
+    // scene
+    var scene: Scene = Scene.init(gpa);
+
     // Main game loop
-    //
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
-        //----------------------------------------------------------------------------------
-        // TODO: Update your variables here
-        //----------------------------------------------------------------------------------
+        // Variable update
+        const delta_time = rl.getFrameTime();
         const key_down = anyKeyDown();
         if (key_down and !was_key_down) {
             left_paw = !left_paw;
@@ -68,6 +78,17 @@ pub fn main(init: std.process.Init) anyerror!void {
         was_key_down = key_down;
 
         const mouse_pos: rl.Vector2 = rl.getMousePosition();
+
+        if (vehicle.fuel > 0) {
+            if (vehicle.fuel - vehicle.fuel_reduce_speed * delta_time <= 0) {
+                std.debug.print("\n[INFO] Fuel ran out!", .{});
+            }
+            vehicle.fuel -= vehicle.fuel_reduce_speed * delta_time;
+        }
+
+        if (vehicle.fuel > 0) {
+            try scene.moveScene();
+        }
 
         // Draw
         //----------------------------------------------------------------------------------
