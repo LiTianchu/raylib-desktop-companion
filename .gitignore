@@ -1,0 +1,17 @@
+# Zig build artifacts and cache
+.zig-cache/
+zig-cache/
+zig-out/
+zig-pkg/
+
+# Compiled binaries and object files
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.pdb
+
+DS_Store
+*:Zone.Identifier

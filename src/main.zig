@@ -1,0 +1,89 @@
+const std = @import("std");
+const rl = @import("raylib");
+const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
+extern "user32" fn SystemParametersInfoW(action: c_uint, param: c_uint, pv: ?*anyopaque, ini: c_uint) callconv(.winapi) c_int;
+extern "user32" fn GetAsyncKeyState(vKey: c_int) callconv(.winapi) c_short;
+
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow
+const SPI_GETWORKAREA = 0x0030;
+
+fn getWorkArea() ?WORKRECT {
+    var wa: WORKRECT = undefined;
+    if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0) == 0) {
+        return null;
+    }
+    return wa;
+}
+
+fn anyKeyDown() bool {
+    var vk: c_int = 0x0;
+    while (vk < 0xFF) : (vk += 1) {
+        if (GetAsyncKeyState(vk) < 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+pub fn main(init: std.process.Init) anyerror!void {
+    // Initialization
+    //--------------------------------------------------------------------------------------
+    _ = init.gpa;
+
+    rl.setConfigFlags(.{
+        .window_transparent = true,
+        .window_undecorated = true,
+        .window_topmost = true,
+        .window_mouse_passthrough = true,
+    });
+
+    rl.initWindow(800, 450, "Desktop Companion");
+
+    defer rl.closeWindow(); // Close window and OpenGL context
+
+    const monitor = rl.getCurrentMonitor();
+    const monitor_pos = rl.getMonitorPosition(monitor);
+    const screen_width = rl.getMonitorWidth(monitor);
+    const work_area = getWorkArea() orelse WORKRECT{ .left = 0, .top = 0, .right = 1920, .bottom = 1080 };
+    const screen_height = work_area.bottom - work_area.top;
+    rl.setWindowPosition(@intFromFloat(monitor_pos.x), @intFromFloat(monitor_pos.y));
+    rl.setWindowSize(screen_width, screen_height);
+
+    rl.setTargetFPS(60); // Set our game to run at 60 frames-per-second
+    //--------------------------------------------------------------------------------------
+
+    std.debug.print("Begin game loop...", .{});
+    var was_key_down = false;
+    var left_paw = false;
+    // Main game loop
+    //
+    while (!rl.windowShouldClose()) { // Detect window close button or ESC key
+        //----------------------------------------------------------------------------------
+        // TODO: Update your variables here
+        //----------------------------------------------------------------------------------
+        const key_down = anyKeyDown();
+        if (key_down and !was_key_down) {
+            left_paw = !left_paw;
+        }
+        was_key_down = key_down;
+
+        const mouse_pos: rl.Vector2 = rl.getMousePosition();
+
+        // Draw
+        //----------------------------------------------------------------------------------
+        rl.beginDrawing();
+        defer rl.endDrawing();
+
+        rl.clearBackground(.blank);
+
+        var mouse_pos_text_buf: [64]u8 = undefined;
+        const mouse_pos_text: [:0]const u8 = try std.mem.printSentinel(&mouse_pos_text_buf, "Mouse pos: ({}, {})", .{ mouse_pos.x, mouse_pos.y }, 0);
+        var key_down_text_buf: [64]u8 = undefined;
+        const key_down_text: [:0]const u8 = try std.mem.printSentinel(&key_down_text_buf, "Key Down: {}", .{key_down}, 0);
+
+        rl.drawText(mouse_pos_text, 30, screen_height - 40, 32, .sky_blue);
+        rl.drawText(key_down_text, screen_width - 200, screen_height - 40, 32, .sky_blue);
+        rl.drawFPS(@divTrunc(screen_width, 2) - 30, 32);
+        //----------------------------------------------------------------------------------
+    }
+}
