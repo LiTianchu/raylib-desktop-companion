@@ -65,7 +65,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     var vehicle: Vehicle = Vehicle.init(move_speed, initial_fuel, fuel_reduce_speed);
 
     // scene
-    var scene: Scene = Scene.init(gpa);
+    var scene: Scene = Scene.init(gpa, 0.0);
 
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
