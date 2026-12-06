@@ -1,6 +1,7 @@
 const std = @import("std");
 const rl = @import("raylib");
 const res = @import("resource.zig");
+const asset = @import("asset.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
@@ -35,6 +36,9 @@ pub fn main(init: std.process.Init) anyerror!void {
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
+
+    const texture_db = asset.TextureDatabase.init(gpa);
+    _ = asset.AssetDatabase.init(texture_db);
 
     rl.setConfigFlags(.{
         .window_transparent = true,
