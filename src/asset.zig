@@ -49,12 +49,15 @@ pub const TextureDatabase = struct {
             return self.already_loaded.get(path) orelse return error.NotFound;
         }
         const id = self.next_id;
+        std.debug.print("[INFO] Loading texture from path: {s}", .{path});
         const texture: rl.Texture2D = try rl.loadTexture(path);
         errdefer rl.unloadTexture(texture);
         const texture_res: TextureResource = TextureResource.init(texture, path);
         try self.map.put(id, texture_res);
         errdefer _ = self.map.remove(id);
         try self.already_loaded.put(path, id);
+
+        rl.setTextureFilter(texture, .point); // no anti-aliasing
         self.next_id += 1;
         return id;
     }
@@ -79,3 +82,13 @@ pub const TextureResource = struct {
         rl.unloadTexture(self.texture);
     }
 };
+
+pub fn getFileListFromFolder(gpa: std.mem.Allocator, result: *std.ArrayList([:0]const u8), folder_path: [:0]const u8, include: [:0]const u8, scan_subdir: bool) anyerror!void {
+    const texture_file_list: rl.FilePathList = rl.loadDirectoryFilesEx(folder_path, include, scan_subdir);
+    defer rl.unloadDirectoryFiles(texture_file_list);
+
+    try result.ensureTotalCapacity(gpa, texture_file_list.count);
+    for (0..texture_file_list.count) |i| {
+        result.appendAssumeCapacity(std.mem.span(texture_file_list.paths[i]));
+    }
+}

@@ -74,15 +74,9 @@ pub fn main(init: std.process.Init) anyerror!void {
     var vehicle: Vehicle = Vehicle.init(move_speed, initial_fuel, fuel_reduce_speed);
 
     // scene
-    const texture_file_list: rl.FilePathList = rl.loadDirectoryFilesEx("assets/objects", ".png;.jpg", true);
-    defer rl.unloadDirectoryFiles(texture_file_list);
-
     var texture_paths: std.ArrayList([:0]const u8) = .empty;
     defer texture_paths.deinit(gpa);
-    try texture_paths.ensureTotalCapacity(gpa, texture_file_list.count);
-    for (0..texture_file_list.count) |i| {
-        texture_paths.appendAssumeCapacity(std.mem.span(texture_file_list.paths[i]));
-    }
+    try asset.getFileListFromFolder(gpa, &texture_paths, "assets/objects", ".png;.jpg", true);
 
     var texture_ids: std.ArrayList(res.TextureId) = .empty;
     defer texture_ids.deinit(gpa);
