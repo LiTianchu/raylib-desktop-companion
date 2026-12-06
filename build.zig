@@ -66,6 +66,9 @@ pub fn build(b: *std.Build) void {
     exe.root_module.addImport("raylib", raylib);
     exe.root_module.addImport("raygui", raygui);
 
+    const ziglangSet = b.dependency("ziglangSet", .{});
+    exe.root_module.addImport("ziglangSet", ziglangSet.module("ziglangSet"));
+
     // ZLS detects this step and enables compiler diagnostics on save.
     const exe_check = b.addExecutable(.{
         .name = "desktop_companion",

@@ -36,6 +36,7 @@
             .url = "git+https://github.com/raylib-zig/raylib-zig?ref=devel#28bbe30112f605da918db00eff53a75ce1aa9180",
             .hash = "raylib_zig-6.2.0-KE8RELGmBQDX1v1DqBN57pNxJ-b-MIa1S-M7NXT9Eplr",
         },
+        .ziglangSet = .{ .url = "https://github.com/deckarep/ziglang-set/archive/38180556c78faa35fc0f2a8869289a230768911c.tar.gz", .hash = "ziglangSet-0.1.0-VUjv0j0bAQCYvGUF3ysXdtbWIL0tboAuicSbbUeHQUHU" },
     },
     .paths = .{
         "build.zig",
