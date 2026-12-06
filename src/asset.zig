@@ -49,7 +49,7 @@ pub const TextureDatabase = struct {
             return self.already_loaded.get(path) orelse return error.NotFound;
         }
         const id = self.next_id;
-        std.debug.print("[INFO] Loading texture from path: {s}", .{path});
+        std.debug.print("[INFO] Loading texture from path: {s}\n", .{path});
         const texture: rl.Texture2D = try rl.loadTexture(path);
         errdefer rl.unloadTexture(texture);
         const texture_res: TextureResource = TextureResource.init(texture, path);
@@ -87,8 +87,22 @@ pub fn getFileListFromFolder(gpa: std.mem.Allocator, result: *std.ArrayList([:0]
     const texture_file_list: rl.FilePathList = rl.loadDirectoryFilesEx(folder_path, include, scan_subdir);
     defer rl.unloadDirectoryFiles(texture_file_list);
 
-    try result.ensureTotalCapacity(gpa, texture_file_list.count);
-    for (0..texture_file_list.count) |i| {
-        result.appendAssumeCapacity(std.mem.span(texture_file_list.paths[i]));
+    const original_len = result.items.len;
+    errdefer {
+        for (result.items[original_len..]) |path| gpa.free(path);
+        result.shrinkRetainingCapacity(original_len);
     }
+
+    try result.ensureUnusedCapacity(gpa, texture_file_list.count);
+    for (0..texture_file_list.count) |i| {
+        const path = try gpa.dupeSentinel(u8, std.mem.span(texture_file_list.paths[i]), 0);
+        result.appendAssumeCapacity(path);
+    }
+}
+
+pub fn freeFileList(gpa: std.mem.Allocator, paths: *std.ArrayList([:0]const u8)) void {
+    for (paths.items) |path| {
+        gpa.free(path);
+    }
+    paths.deinit(gpa);
 }

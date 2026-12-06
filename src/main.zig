@@ -37,8 +37,6 @@ pub fn main(init: std.process.Init) anyerror!void {
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
 
-    const render_texture_size: rl.Vector2 = rl.Vector2.init(640, 400);
-
     rl.setConfigFlags(.{
         .window_transparent = true,
         .window_undecorated = true,
@@ -50,10 +48,6 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     defer rl.closeWindow(); // Close window and OpenGL context
 
-    const texture_db = asset.TextureDatabase.init(gpa);
-    var asset_db = asset.AssetDatabase.init(texture_db);
-    defer asset_db.deinit();
-
     const monitor = rl.getCurrentMonitor();
     const monitor_pos = rl.getMonitorPosition(monitor);
     const screen_width = rl.getMonitorWidth(monitor);
@@ -62,6 +56,12 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     const screen_width_f: f32 = @floatFromInt(screen_width);
     const screen_height_f: f32 = @floatFromInt(screen_height);
+    // Keep pixels square at an integer scale, adapting the canvas to the display.
+    const scale = @max(1.0, @floor(screen_width_f / 640.0));
+    const render_texture_size = rl.Vector2.init(
+        @ceil(screen_width_f / scale),
+        @ceil(screen_height_f / scale),
+    );
     rl.setWindowPosition(@intFromFloat(monitor_pos.x), @intFromFloat(monitor_pos.y));
     rl.setWindowSize(screen_width, screen_height);
 
@@ -73,21 +73,26 @@ pub fn main(init: std.process.Init) anyerror!void {
     var left_paw = false;
 
     // vehicle object
-    const move_speed: f32 = 1;
+    const move_speed: f32 = 10;
     const initial_fuel: f32 = 0.5;
     const fuel_reduce_speed: f32 = 0.1;
     var vehicle: Vehicle = Vehicle.init(move_speed, initial_fuel, fuel_reduce_speed);
 
     // scene
     var texture_paths: std.ArrayList([:0]const u8) = .empty;
-    defer texture_paths.deinit(gpa);
+    defer asset.freeFileList(gpa, &texture_paths);
     try asset.getFileListFromFolder(gpa, &texture_paths, "assets/objects", ".png;.jpg", true);
+
+    // Texture resources borrow these paths, so destroy them before freeing the list.
+    const texture_db = asset.TextureDatabase.init(gpa);
+    var asset_db = asset.AssetDatabase.init(texture_db);
+    defer asset_db.deinit();
 
     var texture_ids: std.ArrayList(res.TextureId) = .empty;
     defer texture_ids.deinit(gpa);
     try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &texture_ids, &texture_paths);
 
-    const block_size: rl.Vector2 = rl.Vector2.init(300, 40);
+    const block_size: rl.Vector2 = rl.Vector2.init(128, 32);
     const scene_y: f32 = render_texture_size.y - block_size.y;
     var scene: Scene = Scene.init(gpa, scene_y, render_texture_size.x, 0.0);
 
@@ -95,6 +100,18 @@ pub fn main(init: std.process.Init) anyerror!void {
     defer scene.deinit();
 
     const render_texture = try rl.loadRenderTexture(@intFromFloat(render_texture_size.x), @intFromFloat(render_texture_size.y));
+    defer rl.unloadRenderTexture(render_texture);
+    rl.setTextureFilter(render_texture.texture, .point);
+
+    const draw_dest = rl.Rectangle{
+        .x = 0,
+        .y = screen_height_f - render_texture_size.y * scale,
+        .width = render_texture_size.x * scale,
+        .height = render_texture_size.y * scale,
+    };
+
+    // negative height flips the render texture, since OpenGL's Y is inverted
+    const draw_src = rl.Rectangle{ .x = 0, .y = 0, .width = render_texture_size.x, .height = -render_texture_size.y };
 
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
@@ -124,21 +141,12 @@ pub fn main(init: std.process.Init) anyerror!void {
         scene.draw(&asset_db.texture_db);
 
         rl.endTextureMode();
-        const scale = @max(1.0, @floor(screen_width_f / render_texture_size.x)); // integer scale
-
-        const draw_dest = rl.Rectangle{
-            .x = (screen_width_f - render_texture_size.x * scale) / 2,
-            .y = (screen_height_f - render_texture_size.y * scale) / 2,
-            .width = render_texture_size.x * scale,
-            .height = render_texture_size.y * scale,
-        };
-        // negative height flips the render texture, since OpenGL's Y is inverted
-        const draw_src = rl.Rectangle{ .x = 0, .y = 0, .width = render_texture_size.x, .height = -render_texture_size.y };
 
         // Draw
         //----------------------------------------------------------------------------------
         rl.beginDrawing();
         defer rl.endDrawing();
+        rl.clearBackground(.blank);
 
         var mouse_pos_text_buf: [64]u8 = undefined;
         const mouse_pos_text: [:0]const u8 = try std.mem.printSentinel(&mouse_pos_text_buf, "Mouse pos: ({}, {})", .{ mouse_pos.x, mouse_pos.y }, 0);
