@@ -65,6 +65,19 @@ pub fn main(init: std.process.Init) anyerror!void {
     rl.setWindowPosition(@intFromFloat(monitor_pos.x), @intFromFloat(monitor_pos.y));
     rl.setWindowSize(screen_width, screen_height);
 
+    // music tracks
+    rl.initAudioDevice();
+    defer rl.closeAudioDevice();
+    const music_track: rl.Music = try rl.loadMusicStream("assets/music/Warm_Light,_with_You_2_Noru.mp3");
+    defer rl.unloadMusicStream(music_track);
+    rl.playMusicStream(music_track);
+
+    const pan: f32 = 0.0; // Default audio pan center [-1.0f..1.0f]
+    rl.setMusicPan(music_track, pan);
+
+    const volume: f32 = 0.8; // Default audio volume [0.0f..1.0f]
+    rl.setMusicVolume(music_track, volume);
+
     rl.setTargetFPS(60); // Set our game to run at 60 frames-per-second
     //--------------------------------------------------------------------------------------
 
@@ -131,6 +144,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
         const mouse_pos: rl.Vector2 = rl.getMousePosition();
 
+        rl.updateMusicStream(music_track);
         if (vehicle.fuel > 0) {
             if (vehicle.fuel - vehicle.fuel_reduce_speed * delta_time <= 0) {
                 std.debug.print("\n[INFO] Fuel ran out!", .{});
