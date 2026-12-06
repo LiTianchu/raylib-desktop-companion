@@ -33,9 +33,10 @@ pub const Scene = struct {
         }
 
         var x: f32 = 0;
-        while (x < self.scene_width) {
-            const rand_id = rand.intRangeAtMost(usize, 0, texture_ids.items.len - 1);
-            const new_block = SceneBlock.init(rl.Vector2.init(x, self.y), rl.Vector2.init(block_size.x, block_size.y), render.ImageRenderer.init(rand_id));
+        while (x < self.scene_width + block_size.x) {
+            const rand_index = rand.intRangeAtMost(usize, 0, texture_ids.items.len - 1);
+            const texture_id = texture_ids.items[rand_index];
+            const new_block = SceneBlock.init(rl.Vector2.init(x, self.y), rl.Vector2.init(block_size.x, block_size.y), render.ImageRenderer.init(texture_id));
             try self.scene_blocks.pushBack(self.gpa, new_block);
             x += new_block.size.x;
         }

@@ -75,28 +75,34 @@ pub fn main(init: std.process.Init) anyerror!void {
     // vehicle object
     const move_speed: f32 = 10;
     const initial_fuel: f32 = 0.5;
-    const fuel_reduce_speed: f32 = 0.1;
+    const fuel_reduce_speed: f32 = 0.001;
     var vehicle: Vehicle = Vehicle.init(move_speed, initial_fuel, fuel_reduce_speed);
 
     // scene
-    var texture_paths: std.ArrayList([:0]const u8) = .empty;
-    defer asset.freeFileList(gpa, &texture_paths);
-    try asset.getFileListFromFolder(gpa, &texture_paths, "assets/objects", ".png;.jpg", true);
+    var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
+    var block_texture_paths: std.ArrayList([:0]const u8) = .empty;
+    defer asset.freeFileList(gpa, &object_texture_paths);
+    defer asset.freeFileList(gpa, &block_texture_paths);
+    try asset.getFileListFromFolder(gpa, &object_texture_paths, "assets/objects", ".png;.jpg", true);
+    try asset.getFileListFromFolder(gpa, &block_texture_paths, "assets/blocks", ".png;.jpg", true);
 
     // Texture resources borrow these paths, so destroy them before freeing the list.
     const texture_db = asset.TextureDatabase.init(gpa);
     var asset_db = asset.AssetDatabase.init(texture_db);
     defer asset_db.deinit();
 
-    var texture_ids: std.ArrayList(res.TextureId) = .empty;
-    defer texture_ids.deinit(gpa);
-    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &texture_ids, &texture_paths);
+    var object_texture_ids: std.ArrayList(res.TextureId) = .empty;
+    var block_texture_ids: std.ArrayList(res.TextureId) = .empty;
+    defer object_texture_ids.deinit(gpa);
+    defer block_texture_ids.deinit(gpa);
+    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &object_texture_ids, &object_texture_paths);
+    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &block_texture_ids, &block_texture_paths);
 
     const block_size: rl.Vector2 = rl.Vector2.init(128, 32);
     const scene_y: f32 = render_texture_size.y - block_size.y;
     var scene: Scene = Scene.init(gpa, scene_y, render_texture_size.x, 0.0);
 
-    try scene.setup_blocks(rand, block_size, &texture_ids);
+    try scene.setup_blocks(rand, block_size, &block_texture_ids);
     defer scene.deinit();
 
     const render_texture = try rl.loadRenderTexture(@intFromFloat(render_texture_size.x), @intFromFloat(render_texture_size.y));
