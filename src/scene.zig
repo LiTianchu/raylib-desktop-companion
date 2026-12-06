@@ -17,9 +17,10 @@ pub const Scene = struct {
 pub const SceneBlock = struct {
     const Self = @This();
     position: rl.Vector2,
+    size: rl.Vector2,
 
-    pub fn init(position: rl.Vector2) Self {
-        return .{ .position = position };
+    pub fn init(position: rl.Vector2, size: rl.Vector2) Self {
+        return .{ .position = position, .size = size };
     }
 };
 
