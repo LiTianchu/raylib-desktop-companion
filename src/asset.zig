@@ -20,7 +20,7 @@ pub const AssetDatabase = struct {
 pub const TextureDatabase = struct {
     const Self = @This();
     gpa: std.mem.Allocator,
-    map: std.AutoHashMap(res.TextureId, ImageResource),
+    map: std.AutoHashMap(res.TextureId, TextureResource),
     already_loaded: std.StringHashMap(res.TextureId),
     next_id: usize,
 
@@ -30,54 +30,52 @@ pub const TextureDatabase = struct {
 
     pub fn deinit(self: *Self) void {
         var it = self.map.valueIterator();
-        while (it.next()) |img_ptr| {
-            img_ptr.unloadImage();
+        while (it.next()) |texture_ptr| {
+            texture_ptr.unloadTexture();
         }
         self.map.deinit();
         self.already_loaded.deinit();
     }
 
-    pub fn getOrLoadImagesByPaths(self: *Self, gpa: std.mem.Allocator, result: *std.ArrayList(res.TextureId), paths: *const std.ArrayList([:0]const u8)) anyerror!void {
+    pub fn getOrLoadTexturesByPaths(self: *Self, gpa: std.mem.Allocator, result: *std.ArrayList(res.TextureId), paths: *const std.ArrayList([:0]const u8)) anyerror!void {
         for (paths.items) |p| {
-            const texture_id: res.TextureId = try self.getOrLoadImageByPath(p);
+            const texture_id: res.TextureId = try self.getOrLoadTextureByPath(p);
             try result.append(gpa, texture_id);
         }
     }
 
-    pub fn getOrLoadImageByPath(self: *Self, path: [:0]const u8) anyerror!usize {
+    pub fn getOrLoadTextureByPath(self: *Self, path: [:0]const u8) anyerror!usize {
         if (self.already_loaded.contains(path)) {
             return self.already_loaded.get(path) orelse return error.NotFound;
         }
         const id = self.next_id;
-        const img: rl.Image = try rl.loadImage(path);
-        const img_res: ImageResource = ImageResource.init(img, path);
-        try self.map.put(id, img_res);
+        const texture: rl.Texture2D = try rl.loadTexture(path);
+        errdefer rl.unloadTexture(texture);
+        const texture_res: TextureResource = TextureResource.init(texture, path);
+        try self.map.put(id, texture_res);
+        errdefer _ = self.map.remove(id);
         try self.already_loaded.put(path, id);
         self.next_id += 1;
         return id;
     }
 
-    pub fn getImageById(self: *Self, id: res.TextureId) AssetError!ImageResource {
-        if (!self.map.contains(id)) {
-            return AssetError.AssetNotLoaded;
-        }
-
-        return self.map[id];
+    pub fn getTextureById(self: *const Self, id: res.TextureId) AssetError!TextureResource {
+        return self.map.get(id) orelse AssetError.AssetNotLoaded;
     }
 };
 
-pub const ImageResource = struct {
+pub const TextureResource = struct {
     const Self = @This();
-    image: rl.Image,
+    texture: rl.Texture2D,
     path: [:0]const u8,
-    pub fn init(image: rl.Image, path: [:0]const u8) Self {
+    pub fn init(texture: rl.Texture2D, path: [:0]const u8) Self {
         return .{
-            .image = image,
+            .texture = texture,
             .path = path,
         };
     }
 
-    pub fn unloadImage(self: *Self) void {
-        rl.unloadImage(self.image);
+    pub fn unloadTexture(self: *Self) void {
+        rl.unloadTexture(self.texture);
     }
 };

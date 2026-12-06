@@ -37,10 +37,6 @@ pub fn main(init: std.process.Init) anyerror!void {
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
 
-    const texture_db = asset.TextureDatabase.init(gpa);
-    var asset_db = asset.AssetDatabase.init(texture_db);
-    defer asset_db.deinit();
-
     rl.setConfigFlags(.{
         .window_transparent = true,
         .window_undecorated = true,
@@ -51,6 +47,10 @@ pub fn main(init: std.process.Init) anyerror!void {
     rl.initWindow(800, 450, "Desktop Companion");
 
     defer rl.closeWindow(); // Close window and OpenGL context
+
+    const texture_db = asset.TextureDatabase.init(gpa);
+    var asset_db = asset.AssetDatabase.init(texture_db);
+    defer asset_db.deinit();
 
     const monitor = rl.getCurrentMonitor();
     const monitor_pos = rl.getMonitorPosition(monitor);
@@ -86,7 +86,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var texture_ids: std.ArrayList(res.TextureId) = .empty;
     defer texture_ids.deinit(gpa);
-    try asset_db.texture_db.getOrLoadImagesByPaths(gpa, &texture_ids, &texture_paths);
+    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &texture_ids, &texture_paths);
 
     const block_size: rl.Vector2 = rl.Vector2.init(300, 40);
     const scene_width_f: f32 = @floatFromInt(screen_height);
@@ -130,6 +130,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         const mouse_pos_text: [:0]const u8 = try std.mem.printSentinel(&mouse_pos_text_buf, "Mouse pos: ({}, {})", .{ mouse_pos.x, mouse_pos.y }, 0);
         var key_down_text_buf: [64]u8 = undefined;
         const key_down_text: [:0]const u8 = try std.mem.printSentinel(&key_down_text_buf, "Key Down: {}", .{key_down}, 0);
+        scene.draw(&asset_db.texture_db);
 
         rl.drawText(mouse_pos_text, 30, screen_height - 40, 32, .sky_blue);
         rl.drawText(key_down_text, screen_width - 200, screen_height - 40, 32, .sky_blue);

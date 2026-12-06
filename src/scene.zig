@@ -1,6 +1,8 @@
 const std = @import("std");
 const rl = @import("raylib");
 const res = @import("resource.zig");
+const render = @import("renderer.zig");
+const asset = @import("asset.zig");
 const SceneError = error{
     ResourceNotInitialized,
     BlockNotFound,
@@ -33,7 +35,7 @@ pub const Scene = struct {
         var x: f32 = 0;
         while (x < self.scene_width) {
             const rand_id = rand.intRangeAtMost(usize, 0, texture_ids.items.len - 1);
-            const new_block = SceneBlock.init(rl.Vector2.init(x, self.y), rl.Vector2.init(block_size.x, block_size.y), rand_id);
+            const new_block = SceneBlock.init(rl.Vector2.init(x, self.y), rl.Vector2.init(block_size.x, block_size.y), render.ImageRenderer.init(rand_id));
             try self.scene_blocks.pushBack(self.gpa, new_block);
             x += new_block.size.x;
         }
@@ -50,6 +52,12 @@ pub const Scene = struct {
             try self.pave();
         }
     }
+    pub fn draw(self: *const Self, texture_db: *const asset.TextureDatabase) void {
+        for (0..self.scene_blocks.len) |i| {
+            const blk = self.scene_blocks.atPtr(i);
+            blk.renderer.draw(texture_db, blk.position);
+        }
+    }
 
     fn pave(self: *Self) anyerror!void {
         var unloaded_front: SceneBlock = self.scene_blocks.popFront() orelse return SceneError.BlockNotFound;
@@ -64,10 +72,10 @@ pub const SceneBlock = struct {
     const Self = @This();
     position: rl.Vector2,
     size: rl.Vector2,
-    texture_id: res.TextureId,
+    renderer: render.ImageRenderer,
 
-    pub fn init(position: rl.Vector2, size: rl.Vector2, texture_id: res.TextureId) Self {
-        return .{ .position = position, .size = size, .texture_id = texture_id };
+    pub fn init(position: rl.Vector2, size: rl.Vector2, renderer: render.ImageRenderer) Self {
+        return .{ .position = position, .size = size, .renderer = renderer };
     }
 };
 
