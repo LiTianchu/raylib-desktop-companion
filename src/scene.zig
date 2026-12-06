@@ -1,59 +1,85 @@
 const std = @import("std");
 const rl = @import("raylib");
+const res = @import("resource.zig");
+const SceneError = error{
+    ResourceNotInitialized,
+    BlockNotFound,
+    TextureNotFound,
+};
+
 pub const Scene = struct {
     const Self = @This();
     gpa: std.mem.Allocator,
+    y: f32,
+    scene_width: f32,
     parallax_ratio: f32,
+    scene_blocks: std.Deque(SceneBlock),
     spawned_entities: std.ArrayList(SpawnedEntity),
 
-    pub fn init(gpa: std.mem.Allocator, parallax_ratio: f32) Self {
-        return .{ .gpa = gpa, .parallax_ratio = parallax_ratio, .spawned_entities = .empty };
+    pub fn init(gpa: std.mem.Allocator, y: f32, scene_width: f32, parallax_ratio: f32) Self {
+        return .{ .gpa = gpa, .y = y, .scene_width = scene_width, .parallax_ratio = parallax_ratio, .scene_blocks = .empty, .spawned_entities = .empty };
     }
 
-    pub fn deinit(_: *Self) !void {}
-    pub fn moveScene(_: *Self) !void {}
+    pub fn deinit(self: *Self) void {
+        self.scene_blocks.deinit(self.gpa);
+        self.spawned_entities.deinit(self.gpa);
+    }
+
+    pub fn setup_blocks(self: *Self, rand: std.Random, block_size: rl.Vector2, texture_ids: *const std.ArrayList(res.TextureId)) anyerror!void {
+        if (texture_ids.items.len == 0) {
+            return SceneError.ResourceNotInitialized;
+        }
+
+        var x: f32 = 0;
+        while (x < self.scene_width) {
+            const rand_id = rand.intRangeAtMost(usize, 0, texture_ids.items.len - 1);
+            const new_block = SceneBlock.init(rl.Vector2.init(x, self.y), rl.Vector2.init(block_size.x, block_size.y), rand_id);
+            try self.scene_blocks.pushBack(self.gpa, new_block);
+            x += new_block.size.x;
+        }
+    }
+
+    pub fn move(self: *Self, move_amount: f32) anyerror!void {
+        for (0..self.scene_blocks.len) |i| {
+            var blk: *SceneBlock = self.scene_blocks.atPtr(i);
+            blk.position.x -= move_amount;
+        }
+
+        const front: SceneBlock = self.scene_blocks.front() orelse return SceneError.BlockNotFound;
+        if (front.position.x + front.size.x < 0) {
+            try self.pave();
+        }
+    }
+
+    fn pave(self: *Self) anyerror!void {
+        var unloaded_front: SceneBlock = self.scene_blocks.popFront() orelse return SceneError.BlockNotFound;
+        const back: SceneBlock = self.scene_blocks.back() orelse return SceneError.BlockNotFound;
+
+        unloaded_front.position.x = back.position.x + back.size.x;
+        try self.scene_blocks.pushBack(self.gpa, unloaded_front);
+    }
 };
 
 pub const SceneBlock = struct {
     const Self = @This();
     position: rl.Vector2,
     size: rl.Vector2,
+    texture_id: res.TextureId,
 
-    pub fn init(position: rl.Vector2, size: rl.Vector2) Self {
-        return .{ .position = position, .size = size };
+    pub fn init(position: rl.Vector2, size: rl.Vector2, texture_id: res.TextureId) Self {
+        return .{ .position = position, .size = size, .texture_id = texture_id };
     }
 };
 
 pub const SpawnedEntity = struct {
     const Self = @This();
-    entity: Entity,
+    entity: res.Entity,
     position: rl.Vector2,
 
-    pub fn init(entity: Entity, position: rl.Vector2) Self {
+    pub fn init(entity: res.Entity, position: rl.Vector2) Self {
         return .{
             .entity = entity,
             .position = position,
-        };
-    }
-};
-
-pub const Entity = struct {
-    const Self = @This();
-    id: usize,
-    pub fn init(id: usize) Self {
-        return .{ .id = id };
-    }
-};
-
-pub const WeightedEntity = struct {
-    const Self = @This();
-    weight: f32,
-    entity: Entity,
-
-    pub fn init(weight: f32, entity: Entity) Self {
-        return .{
-            .weight = weight,
-            .entity = entity,
         };
     }
 };

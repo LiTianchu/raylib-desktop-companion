@@ -1,5 +1,6 @@
 const std = @import("std");
 const rl = @import("raylib");
+const res = @import("resource.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
@@ -31,6 +32,9 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Initialization
     //--------------------------------------------------------------------------------------
     const gpa = init.gpa;
+    const seed: usize = 69;
+    var prng = std.Random.DefaultPrng.init(seed);
+    const rand: std.Random = prng.random();
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -65,7 +69,14 @@ pub fn main(init: std.process.Init) anyerror!void {
     var vehicle: Vehicle = Vehicle.init(move_speed, initial_fuel, fuel_reduce_speed);
 
     // scene
-    var scene: Scene = Scene.init(gpa, 0.0);
+    const texture_ids: std.ArrayList(res.TextureId) = .empty;
+    const block_size: rl.Vector2 = rl.Vector2.init(300, 40);
+    const scene_width_f: f32 = @floatFromInt(screen_height);
+    const scene_y: f32 = scene_width_f - block_size.y;
+    var scene: Scene = Scene.init(gpa, scene_y, scene_width_f, 0.0);
+
+    try scene.setup_blocks(rand, block_size, &texture_ids);
+    defer scene.deinit();
 
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
@@ -87,7 +98,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
 
         if (vehicle.fuel > 0) {
-            try scene.moveScene();
+            try scene.move(vehicle.move_speed * delta_time);
         }
 
         // Draw
