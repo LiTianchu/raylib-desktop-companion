@@ -38,7 +38,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     const rand: std.Random = prng.random();
 
     const texture_db = asset.TextureDatabase.init(gpa);
-    _ = asset.AssetDatabase.init(texture_db);
+    var asset_db = asset.AssetDatabase.init(texture_db);
+    defer asset_db.deinit();
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -73,7 +74,20 @@ pub fn main(init: std.process.Init) anyerror!void {
     var vehicle: Vehicle = Vehicle.init(move_speed, initial_fuel, fuel_reduce_speed);
 
     // scene
-    const texture_ids: std.ArrayList(res.TextureId) = .empty;
+    const texture_file_list: rl.FilePathList = rl.loadDirectoryFilesEx("assets/objects", ".png;.jpg", true);
+    defer rl.unloadDirectoryFiles(texture_file_list);
+
+    var texture_paths: std.ArrayList([:0]const u8) = .empty;
+    defer texture_paths.deinit(gpa);
+    try texture_paths.ensureTotalCapacity(gpa, texture_file_list.count);
+    for (0..texture_file_list.count) |i| {
+        texture_paths.appendAssumeCapacity(std.mem.span(texture_file_list.paths[i]));
+    }
+
+    var texture_ids: std.ArrayList(res.TextureId) = .empty;
+    defer texture_ids.deinit(gpa);
+    try asset_db.texture_db.getOrLoadImagesByPaths(gpa, &texture_ids, &texture_paths);
+
     const block_size: rl.Vector2 = rl.Vector2.init(300, 40);
     const scene_width_f: f32 = @floatFromInt(screen_height);
     const scene_y: f32 = scene_width_f - block_size.y;
