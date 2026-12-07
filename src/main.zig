@@ -2,6 +2,7 @@ const std = @import("std");
 const rl = @import("raylib");
 const res = @import("resource.zig");
 const asset = @import("asset.zig");
+const render = @import("renderer.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
@@ -36,6 +37,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
+    var time_passed: f32 = 0.0;
+    const move_cooldown: f32 = 0.02;
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -85,12 +88,6 @@ pub fn main(init: std.process.Init) anyerror!void {
     var was_key_down = false;
     var left_paw = false;
 
-    // vehicle object
-    const move_speed: f32 = 10;
-    const initial_fuel: f32 = 0.5;
-    const fuel_reduce_speed: f32 = 0.001;
-    var vehicle: Vehicle = Vehicle.init(move_speed, initial_fuel, fuel_reduce_speed);
-
     // scene
     var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var block_texture_paths: std.ArrayList([:0]const u8) = .empty;
@@ -132,6 +129,23 @@ pub fn main(init: std.process.Init) anyerror!void {
     try scene.setup_blocks(rand, block_size, &block_texture_ids, &object_texture_ids);
     defer scene.deinit();
 
+    // vehicle object
+    const move_speed: f32 = 10;
+    const next_move_time: f32 = 0.0;
+    const vehicle_size: rl.Vector2 = .init(83, 32);
+    const vehicle_position: rl.Vector2 = .init(render_texture_size.x / 2.0 - vehicle_size.x / 2.0, render_texture_size.y - block_size.y - vehicle_size.y);
+    const initial_fuel: f32 = 0.5;
+    const fuel_reduce_speed: f32 = 0.001;
+    const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath("assets/character/car.png");
+    var vehicle: Vehicle = Vehicle.init(
+        move_speed,
+        next_move_time,
+        vehicle_position,
+        initial_fuel,
+        fuel_reduce_speed,
+        render.ImageRenderer.init(vehicle_texture_id),
+    );
+
     const render_texture = try rl.loadRenderTexture(@intFromFloat(render_texture_size.x), @intFromFloat(render_texture_size.y));
     defer rl.unloadRenderTexture(render_texture);
     rl.setTextureFilter(render_texture.texture, .point);
@@ -150,6 +164,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
         // Variable update
         const delta_time = rl.getFrameTime();
+        time_passed += delta_time;
         const key_down = anyKeyDown();
         if (key_down and !was_key_down) {
             left_paw = !left_paw;
@@ -166,7 +181,8 @@ pub fn main(init: std.process.Init) anyerror!void {
             vehicle.fuel -= vehicle.fuel_reduce_speed * delta_time;
         }
 
-        if (vehicle.fuel > 0) {
+        if (vehicle.fuel > 0 and time_passed >= vehicle.next_move_time) {
+            vehicle.next_move_time = time_passed + move_cooldown;
             try scene.move(rand, vehicle.move_speed * delta_time, &object_texture_ids);
         }
 
@@ -174,6 +190,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         rl.beginTextureMode(render_texture);
         rl.clearBackground(.blank);
         scene.draw(&asset_db.texture_db);
+        vehicle.draw(&asset_db.texture_db);
 
         rl.endTextureMode();
 

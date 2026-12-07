@@ -1,16 +1,34 @@
+const render = @import("renderer.zig");
+const rl = @import("raylib");
+const asset = @import("asset.zig");
 pub const Vehicle = struct {
     const Self = @This();
     move_speed: f32,
+    next_move_time: f32,
+    position: rl.Vector2,
     fuel: f32,
     fuel_reduce_speed: f32,
+    renderer: render.ImageRenderer,
 
-    pub fn init(move_speed: f32, fuel: f32, fuel_reduce_speed: f32) Self {
+    pub fn init(
+        move_speed: f32,
+        next_move_time: f32,
+        position: rl.Vector2,
+        fuel: f32,
+        fuel_reduce_speed: f32,
+        renderer: render.ImageRenderer,
+    ) Self {
         return .{
             .move_speed = move_speed,
+            .next_move_time = next_move_time,
+            .position = position,
             .fuel = fuel,
             .fuel_reduce_speed = fuel_reduce_speed,
+            .renderer = renderer,
         };
     }
 
-    pub fn deinit(_: *Self) !void {}
+    pub fn draw(self: *const Self, texture_db: *const asset.TextureDatabase) void {
+        self.renderer.draw(texture_db, self.position);
+    }
 };
