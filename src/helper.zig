@@ -7,6 +7,10 @@ const GeneralError = error{
     InvalidCollection,
 };
 
+pub fn roundVector2(vec: rl.Vector2) rl.Vector2 {
+    return rl.Vector2.init(@round(vec.x), @round(vec.y));
+}
+
 pub fn checkRectOverlap(rect1_pos: rl.Vector2, rect1_size: rl.Vector2, rect2_pos: rl.Vector2, rect2_size: rl.Vector2) bool {
     return rl.checkCollisionRecs(
         .init(rect1_pos.x, rect1_pos.y, rect1_size.x, rect1_size.y),

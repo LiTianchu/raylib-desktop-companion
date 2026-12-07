@@ -2,6 +2,7 @@ const std = @import("std");
 const rl = @import("raylib");
 const res = @import("resource.zig");
 const asset = @import("asset.zig");
+const helper = @import("helper.zig");
 pub const ImageRenderer = struct {
     const Self = @This();
     texture_id: res.TextureId,
@@ -30,12 +31,12 @@ pub fn draw(draw_job: *const DrawJob) void {
     const texture_res = draw_job.texture_res;
     switch (texture_res.pivot) {
         asset.Pivot.top_left => {
-            rl.drawTextureV(texture_res.texture, draw_job.draw_position, .white);
+            rl.drawTextureV(texture_res.texture, helper.roundVector2(draw_job.draw_position), .white);
         },
         asset.Pivot.bottom_center => {
             const h_w: f32 = @floatFromInt(@divTrunc(texture_res.texture.width, 2));
             const t_h: f32 = @floatFromInt(texture_res.texture.height);
-            const pos = rl.Vector2.init(draw_job.draw_position.x - h_w, draw_job.draw_position.y - t_h);
+            const pos = rl.Vector2.init(@round(draw_job.draw_position.x - h_w), @round(draw_job.draw_position.y - t_h));
             rl.drawTextureV(texture_res.texture, pos, .white);
         },
     }

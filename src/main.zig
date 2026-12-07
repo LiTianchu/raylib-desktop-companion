@@ -38,7 +38,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
     var time_passed: f32 = 0.0;
-    const move_cooldown: f32 = 0.00001;
+    const move_cooldown: f32 = 0.033;
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -194,7 +194,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
 
     // vehicle object
-    const move_speed: f32 = 40;
+    const move_speed: f32 = 60;
     const next_move_time: f32 = 0.0;
     const vehicle_y_offset: f32 = 2.5;
     const vehicle_position: rl.Vector2 = .init(
@@ -202,7 +202,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
     const initial_fuel: f32 = 0.5;
-    const fuel_reduce_speed: f32 = 0.001;
+    const fuel_reduce_speed: f32 = 0.01;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
         "assets/character/car.png",
         asset.Pivot.bottom_center,
@@ -270,7 +270,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             vehicle.next_move_time = time_passed + move_cooldown;
             try scene.move(
                 rand,
-                vehicle.move_speed * delta_time,
+                @round(vehicle.move_speed * delta_time),
                 &asset_db.texture_db,
                 &object_texture_ids,
                 &object_weight_cumsum,
@@ -301,14 +301,14 @@ pub fn main(init: std.process.Init) anyerror!void {
         rl.clearBackground(.blank);
 
         var mouse_pos_text_buf: [64]u8 = undefined;
-        const mouse_pos_text: [:0]const u8 = try std.mem.printSentinel(
+        _ = try std.mem.printSentinel(
             &mouse_pos_text_buf,
             "Mouse pos: ({}, {})",
             .{ mouse_pos.x, mouse_pos.y },
             0,
         );
         var key_down_text_buf: [64]u8 = undefined;
-        const key_down_text: [:0]const u8 = try std.mem.printSentinel(
+        _ = try std.mem.printSentinel(
             &key_down_text_buf,
             "Key Down: {}",
             .{key_down},
@@ -325,8 +325,8 @@ pub fn main(init: std.process.Init) anyerror!void {
             .white,
         );
 
-        rl.drawText(mouse_pos_text, 30, screen_height - 40, 32, .sky_blue);
-        rl.drawText(key_down_text, screen_width - 200, screen_height - 40, 32, .sky_blue);
+        // rl.drawText(mouse_pos_text, 30, screen_height - 40, 32, .sky_blue);
+        // rl.drawText(key_down_text, screen_width - 200, screen_height - 40, 32, .sky_blue);
         rl.drawFPS(@divTrunc(screen_width, 2) - 30, 32);
         //----------------------------------------------------------------------------------
     }
