@@ -140,7 +140,7 @@ pub const Scene = struct {
         for (0..spawn_count) |_| {
             const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
             std.debug.print("Sampling at rand val: {}\n", .{rand_val});
-            const rand_index: usize = try helper.random_sample(rand_val, weight_cumsum);
+            const rand_index: usize = try helper.sample_weighted_cumsum(rand_val, weight_cumsum);
             std.debug.print("Chosen rand index: {}\n", .{rand_index});
             const texture_id: usize = object_texture_ids.items[rand_index];
 

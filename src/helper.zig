@@ -6,7 +6,7 @@ const GeneralError = error{
     InvalidCollection,
 };
 
-pub fn random_sample(
+pub fn sample_weighted_cumsum(
     rand_val: f32,
     weight_cumsum: *const std.ArrayList(f32),
 ) GeneralError!usize {
@@ -27,7 +27,7 @@ pub fn random_sample(
     var final_rand_val: f32 = rand_val;
     // fix edge case where the first weight is a zero weight
     if (final_rand_val == 0.0) {
-        final_rand_val += 0.0001;
+        final_rand_val += 0.000001;
     }
 
     var start: usize = 0;
