@@ -73,7 +73,7 @@ pub const Scene = struct {
                 block_size.y,
             ), render.ImageRenderer.init(texture_id));
             try self.scene_blocks.pushBack(self.gpa, new_block);
-            try self.spawn(rand, new_block.position, new_block.size, object_texture_ids);
+            try self.spawn(rand, new_block.position, rl.Vector2.init(new_block.size.x, 2), object_texture_ids);
             x += new_block.size.x;
         }
     }
@@ -115,7 +115,7 @@ pub const Scene = struct {
 
         unloaded_front.position.x = back.position.x + back.size.x;
         try self.scene_blocks.pushBack(self.gpa, unloaded_front);
-        try self.spawn(rand, unloaded_front.position, unloaded_front.size, object_texture_ids);
+        try self.spawn(rand, unloaded_front.position, rl.Vector2.init(unloaded_front.size.x, 2), object_texture_ids);
     }
 
     fn spawn(

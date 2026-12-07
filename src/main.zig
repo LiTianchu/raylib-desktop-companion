@@ -105,8 +105,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     var block_texture_ids: std.ArrayList(res.TextureId) = .empty;
     defer object_texture_ids.deinit(gpa);
     defer block_texture_ids.deinit(gpa);
-    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &object_texture_ids, &object_texture_paths);
-    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &block_texture_ids, &block_texture_paths);
+    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &object_texture_ids, &object_texture_paths, asset.Pivot.bottom_center);
+    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &block_texture_ids, &block_texture_paths, asset.Pivot.top_left);
 
     const block_size: rl.Vector2 = rl.Vector2.init(128, 32);
     const scene_y: f32 = render_texture_size.y - block_size.y;
@@ -132,11 +132,10 @@ pub fn main(init: std.process.Init) anyerror!void {
     // vehicle object
     const move_speed: f32 = 10;
     const next_move_time: f32 = 0.0;
-    const vehicle_size: rl.Vector2 = .init(83, 32);
-    const vehicle_position: rl.Vector2 = .init(render_texture_size.x / 2.0 - vehicle_size.x / 2.0, render_texture_size.y - block_size.y - vehicle_size.y);
+    const vehicle_position: rl.Vector2 = .init(render_texture_size.x / 2.0, render_texture_size.y - block_size.y);
     const initial_fuel: f32 = 0.5;
     const fuel_reduce_speed: f32 = 0.001;
-    const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath("assets/character/car.png");
+    const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath("assets/character/car.png", asset.Pivot.bottom_center);
     var vehicle: Vehicle = Vehicle.init(
         move_speed,
         next_move_time,

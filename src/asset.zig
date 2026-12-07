@@ -2,6 +2,11 @@ const std = @import("std");
 const rl = @import("raylib");
 const res = @import("resource.zig");
 
+pub const Pivot = enum {
+    top_left,
+    bottom_center,
+};
+
 const AssetError = error{
     AssetNotLoaded,
 };
@@ -37,14 +42,14 @@ pub const TextureDatabase = struct {
         self.already_loaded.deinit();
     }
 
-    pub fn getOrLoadTexturesByPaths(self: *Self, gpa: std.mem.Allocator, result: *std.ArrayList(res.TextureId), paths: *const std.ArrayList([:0]const u8)) anyerror!void {
+    pub fn getOrLoadTexturesByPaths(self: *Self, gpa: std.mem.Allocator, result: *std.ArrayList(res.TextureId), paths: *const std.ArrayList([:0]const u8), pivot: Pivot) anyerror!void {
         for (paths.items) |p| {
-            const texture_id: res.TextureId = try self.getOrLoadTextureByPath(p);
+            const texture_id: res.TextureId = try self.getOrLoadTextureByPath(p, pivot);
             try result.append(gpa, texture_id);
         }
     }
 
-    pub fn getOrLoadTextureByPath(self: *Self, path: [:0]const u8) anyerror!usize {
+    pub fn getOrLoadTextureByPath(self: *Self, path: [:0]const u8, pivot: Pivot) anyerror!usize {
         if (self.already_loaded.contains(path)) {
             return self.already_loaded.get(path) orelse return error.NotFound;
         }
@@ -52,7 +57,7 @@ pub const TextureDatabase = struct {
         std.debug.print("[INFO] Loading texture from path: {s}\n", .{path});
         const texture: rl.Texture2D = try rl.loadTexture(path);
         errdefer rl.unloadTexture(texture);
-        const texture_res: TextureResource = TextureResource.init(texture, path);
+        const texture_res: TextureResource = TextureResource.init(texture, pivot, path);
         try self.map.put(id, texture_res);
         errdefer _ = self.map.remove(id);
         try self.already_loaded.put(path, id);
@@ -70,10 +75,13 @@ pub const TextureDatabase = struct {
 pub const TextureResource = struct {
     const Self = @This();
     texture: rl.Texture2D,
+    pivot: Pivot,
     path: [:0]const u8,
-    pub fn init(texture: rl.Texture2D, path: [:0]const u8) Self {
+
+    pub fn init(texture: rl.Texture2D, pivot: Pivot, path: [:0]const u8) Self {
         return .{
             .texture = texture,
+            .pivot = pivot,
             .path = path,
         };
     }
