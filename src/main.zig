@@ -129,6 +129,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     // Build Random Weights Cumsum Array =========================
     var object_weight: std.StringHashMap(f32) = .init(gpa);
+    defer object_weight.deinit();
     try object_weight.put("assets/objects/Bench_2_down_Overgrown_Green.png", 0.7);
     try object_weight.put("assets/objects/Bush_1_Green.png", 3);
     try object_weight.put("assets/objects/Bush_2_Green.png", 3);
@@ -141,6 +142,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     try object_weight.put("assets/objects/Tree_5_Big_Green.png", 2);
     try object_weight.put("assets/objects/Tree_9_Small-oak_Green.png", 3);
     try object_weight.put("assets/objects/Vending-machine_Blue_Overgrown_Green.png", 0.5);
+
     var object_weight_cumsum: std.ArrayList(f32) = .empty;
     defer object_weight_cumsum.deinit(gpa);
     std.debug.print("Object Random Weight Cumsum: ", .{});
@@ -173,12 +175,14 @@ pub fn main(init: std.process.Init) anyerror!void {
         gpa,
         scene_y,
         render_texture_size.x,
+        render_texture_size.y,
         0.0,
         min_entity_count_per_block,
         max_entity_count_per_block,
         stratifies_cells_x,
         stratifies_cells_y,
     );
+    defer scene.deinit();
 
     try scene.setup_blocks(
         rand,
@@ -188,7 +192,6 @@ pub fn main(init: std.process.Init) anyerror!void {
         &object_texture_ids,
         &object_weight_cumsum,
     );
-    defer scene.deinit();
 
     // vehicle object
     const move_speed: f32 = 40;

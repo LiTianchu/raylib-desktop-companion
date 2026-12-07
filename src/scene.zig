@@ -13,8 +13,9 @@ const SceneError = error{
 pub const Scene = struct {
     const Self = @This();
     gpa: std.mem.Allocator,
-    y: f32,
+    horizon_y: f32,
     scene_width: f32,
+    scene_height: f32,
     parallax_ratio: f32,
     scene_blocks: std.Deque(SceneBlock),
     min_entity_count_per_block: usize,
@@ -27,8 +28,9 @@ pub const Scene = struct {
 
     pub fn init(
         gpa: std.mem.Allocator,
-        y: f32,
+        horizon_y: f32,
         scene_width: f32,
+        scene_height: f32,
         parallax_ratio: f32,
         min_entity_count_per_block: usize,
         max_entity_count_per_block: usize,
@@ -37,8 +39,9 @@ pub const Scene = struct {
     ) Self {
         return .{
             .gpa = gpa,
-            .y = y,
+            .horizon_y = horizon_y,
             .scene_width = scene_width,
+            .scene_height = scene_height,
             .parallax_ratio = parallax_ratio,
             .min_entity_count_per_block = min_entity_count_per_block,
             .max_entity_count_per_block = max_entity_count_per_block,
@@ -54,6 +57,7 @@ pub const Scene = struct {
     pub fn deinit(self: *Self) void {
         self.scene_blocks.deinit(self.gpa);
         self.spawned_entities.deinit(self.gpa);
+        self.disabled_entities.deinit(self.gpa);
     }
 
     pub fn setup_blocks(
@@ -73,7 +77,7 @@ pub const Scene = struct {
         while (x < self.scene_width + block_size.x) {
             const rand_index = rand.intRangeAtMost(usize, 0, block_texture_ids.items.len - 1);
             const texture_id = block_texture_ids.items[rand_index];
-            const new_block = SceneBlock.init(rl.Vector2.init(x, self.y), rl.Vector2.init(
+            const new_block = SceneBlock.init(rl.Vector2.init(x, self.horizon_y), rl.Vector2.init(
                 block_size.x,
                 block_size.y,
             ), render.ImageRenderer.init(texture_id));
@@ -114,7 +118,7 @@ pub const Scene = struct {
         if (front.position.x + front.size.x < 0) {
             try self.pave(rand, texture_db, object_texture_ids, weight_cumsum);
         }
-        self.disable_offscreen_entities();
+        try self.disable_offscreen_entities();
     }
 
     pub fn draw(self: *const Self, texture_db: *const asset.TextureDatabase) void {
@@ -166,9 +170,7 @@ pub const Scene = struct {
 
         for (0..spawn_count) |_| {
             const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
-            std.debug.print("Sampling at rand val: {}\n", .{rand_val});
             const rand_index: usize = try helper.sample_weighted_cumsum(rand_val, weight_cumsum);
-            std.debug.print("Chosen rand index: {}\n", .{rand_index});
             const texture_id: usize = object_texture_ids.items[rand_index];
 
             const strat_x: f32 = @floatFromInt(rand.intRangeAtMost(usize, 0, self.stratified_cells_x - 1));
@@ -183,24 +185,49 @@ pub const Scene = struct {
                 @floatFromInt(texture_res.texture.width),
                 @floatFromInt(texture_res.texture.height),
             );
-            const spawned: SpawnedEntity = SpawnedEntity.init(
-                self.curr_entity_id,
-                pos_in_scene,
-                texture_size,
-                render.ImageRenderer.init(texture_id),
-                true,
-            );
-            try self.spawned_entities.append(self.gpa, spawned);
-            self.curr_entity_id += 1;
+            if (self.disabled_entities.len > 0) {
+                const disabled_entity_index: usize = self.disabled_entities.popBack() orelse unreachable;
+                var recycled_entity: *SpawnedEntity = &self.spawned_entities.items[disabled_entity_index];
+                // reactivate the entity
+                recycled_entity.position = pos_in_scene;
+                recycled_entity.size = texture_size;
+                recycled_entity.renderer = .init(texture_id);
+                recycled_entity.enabled = true;
+                std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
+            } else {
+                const spawned: SpawnedEntity = .init(
+                    self.curr_entity_id,
+                    pos_in_scene,
+                    texture_size,
+                    .init(texture_id),
+                    true,
+                );
+                try self.spawned_entities.append(self.gpa, spawned);
+                std.debug.print("Allocated new entity: {}\n", .{self.curr_entity_id});
+                self.curr_entity_id += 1;
+            }
         }
     }
 
-    fn disable_offscreen_entities(self: *Self) void {
-        for (self.spawned_entities.items) |*e| {
-            if (!helper.is_rect_offscreen(e.position, e.size)) {
+    fn disable_offscreen_entities(self: *Self) anyerror!void {
+        for (self.spawned_entities.items, 0..) |*e, i| {
+            // skip if it is already disabled or it is still visible on screen
+            const sample_block: SceneBlock = self.scene_blocks.front() orelse unreachable;
+            if (!e.enabled or
+                helper.check_rect_overlap(
+                    .init(-e.size.x / 2.0, 0),
+                    .init(self.scene_width + e.size.x + sample_block.size.x, self.scene_height), // have some padding in x dir
+                    e.position,
+                    e.size,
+                ))
+            {
                 continue;
             }
+
+            std.debug.print("Disabled entity {}\n", .{e.entity});
             e.enabled = false;
+            try self.disabled_entities.pushFront(self.gpa, i);
+            errdefer e.enabled = true;
         }
     }
 };

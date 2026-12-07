@@ -7,8 +7,11 @@ const GeneralError = error{
     InvalidCollection,
 };
 
-pub fn is_rect_offscreen(_: rl.Vector2, _: rl.Vector2) bool {
-    return false;
+pub fn check_rect_overlap(rect1_pos: rl.Vector2, rect1_size: rl.Vector2, rect2_pos: rl.Vector2, rect2_size: rl.Vector2) bool {
+    return rl.checkCollisionRecs(
+        .init(rect1_pos.x, rect1_pos.y, rect1_size.x, rect1_size.y),
+        .init(rect2_pos.x, rect2_pos.y, rect2_size.x, rect2_size.y),
+    );
 }
 
 pub fn compute_cell_size(full_grid_size: rl.Vector2, cell_count_x: usize, cell_count_y: usize) rl.Vector2 {
