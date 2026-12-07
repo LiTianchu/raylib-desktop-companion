@@ -104,6 +104,9 @@ pub const Scene = struct {
             const blk = self.scene_blocks.atPtr(i);
             blk.renderer.draw(texture_db, blk.position);
         }
+        for (self.spawned_entities.items) |e| {
+            e.renderer.draw(texture_db, e.position);
+        }
     }
 
     fn pave(self: *Self, rand: std.Random, object_texture_ids: *const std.ArrayList(res.TextureId)) anyerror!void {
