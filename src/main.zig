@@ -38,7 +38,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
     var time_passed: f32 = 0.0;
-    const move_cooldown: f32 = 0.02;
+    const move_cooldown: f32 = 0.015;
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -97,8 +97,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     try asset.getFileListFromFolder(gpa, &block_texture_paths, "assets/blocks", ".png;.jpg", true);
 
     // Texture resources borrow these paths, so destroy them before freeing the list.
-    const texture_db = asset.TextureDatabase.init(gpa);
-    var asset_db = asset.AssetDatabase.init(texture_db);
+    var asset_db = asset.AssetDatabase.init(asset.TextureDatabase.init(gpa));
     defer asset_db.deinit();
 
     var object_texture_ids: std.ArrayList(res.TextureId) = .empty;
@@ -125,7 +124,22 @@ pub fn main(init: std.process.Init) anyerror!void {
     try object_weight.put("assets/objects/Street-Light_4_Side_Overgrown_Green.png", 2);
     try object_weight.put("assets/objects/Traffic-cone.png", 4);
     try object_weight.put("assets/objects/Vending-machine_Blue_Overgrown_Green.png", 0.5);
+    var weight_cumsum: std.ArrayList(f32) = .empty;
+    std.debug.print("Random Weights: ", .{});
+    for (object_texture_ids.items, 0..) |id, i| {
+        std.debug.print("Id: {}", .{id});
+        const texture_res: asset.TextureResource = asset_db.texture_db.map.get(id) orelse unreachable;
+        std.debug.print("Spawned texture: {s}", .{texture_res.path});
+        const weight = object_weight.get(texture_res.path) orelse unreachable;
+        if (i > 0) {
+            try weight_cumsum.append(gpa, weight_cumsum.items[i - 1] + weight);
+        } else {
+            try weight_cumsum.append(gpa, weight);
+        }
 
+        std.debug.print("{} ", .{weight_cumsum.items[i]});
+    }
+    std.debug.print("\n", .{});
     const block_size: rl.Vector2 = rl.Vector2.init(128, 32);
     const scene_y: f32 = render_texture_size.y - block_size.y;
     const min_entity_count_per_block: usize = 2;
@@ -144,11 +158,11 @@ pub fn main(init: std.process.Init) anyerror!void {
         stratifies_cells_y,
     );
 
-    try scene.setup_blocks(rand, block_size, &block_texture_ids, &asset_db.texture_db, &object_texture_ids, &object_weight);
+    try scene.setup_blocks(rand, block_size, &block_texture_ids, &object_texture_ids, &weight_cumsum);
     defer scene.deinit();
 
     // vehicle object
-    const move_speed: f32 = 10;
+    const move_speed: f32 = 40;
     const next_move_time: f32 = 0.0;
     const vehicle_position: rl.Vector2 = .init(render_texture_size.x / 2.0, render_texture_size.y - block_size.y);
     const initial_fuel: f32 = 0.5;
@@ -200,7 +214,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
         if (vehicle.fuel > 0 and time_passed >= vehicle.next_move_time) {
             vehicle.next_move_time = time_passed + move_cooldown;
-            try scene.move(rand, vehicle.move_speed * delta_time, &asset_db.texture_db, &object_texture_ids, &object_weight);
+            try scene.move(rand, vehicle.move_speed * delta_time, &object_texture_ids, &weight_cumsum);
         }
 
         // Render to Render Texture

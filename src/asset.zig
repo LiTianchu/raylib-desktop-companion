@@ -97,6 +97,7 @@ pub fn getFileListFromFolder(gpa: std.mem.Allocator, result: *std.ArrayList([:0]
     var tex_i: usize = 0;
     while (tex_i < texture_file_list.count) : (tex_i += 1) {
         if (texture_file_list.paths[tex_i] == null) continue;
+        // replace the windows forward slash
         std.mem.replaceScalar(u8, std.mem.span(texture_file_list.paths[tex_i]), '\\', '/');
     }
 
