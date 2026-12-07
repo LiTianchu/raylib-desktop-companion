@@ -142,6 +142,7 @@ pub const Scene = struct {
         var weight_cumsum: [6]f32 = undefined;
         for (object_texture_ids.items, 0..) |id, i| {
             const texture_res: asset.TextureResource = texture_db.map.get(id) orelse unreachable;
+            std.debug.print("Spawned texture: {s}", .{texture_res.path});
             const weight = object_weights.get(texture_res.path) orelse unreachable;
             if (i > 0) {
                 weight_cumsum[i] = weight_cumsum[i - 1] + weight;

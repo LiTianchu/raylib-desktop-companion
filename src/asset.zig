@@ -94,6 +94,11 @@ pub const TextureResource = struct {
 pub fn getFileListFromFolder(gpa: std.mem.Allocator, result: *std.ArrayList([:0]const u8), folder_path: [:0]const u8, include: [:0]const u8, scan_subdir: bool) anyerror!void {
     const texture_file_list: rl.FilePathList = rl.loadDirectoryFilesEx(folder_path, include, scan_subdir);
     defer rl.unloadDirectoryFiles(texture_file_list);
+    var tex_i: usize = 0;
+    while (tex_i < texture_file_list.count) : (tex_i += 1) {
+        if (texture_file_list.paths[tex_i] == null) continue;
+        std.mem.replaceScalar(u8, std.mem.span(texture_file_list.paths[tex_i]), '\\', '/');
+    }
 
     const original_len = result.items.len;
     errdefer {
