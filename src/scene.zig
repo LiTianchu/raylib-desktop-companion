@@ -3,6 +3,7 @@ const rl = @import("raylib");
 const res = @import("resource.zig");
 const render = @import("renderer.zig");
 const asset = @import("asset.zig");
+const helper = @import("helper.zig");
 const SceneError = error{
     ResourceNotInitialized,
     BlockNotFound,
@@ -131,14 +132,17 @@ pub const Scene = struct {
         position: rl.Vector2,
         size: rl.Vector2,
         object_texture_ids: *const std.ArrayList(res.TextureId),
-        _: *const std.ArrayList(f32),
+        weight_cumsum: *const std.ArrayList(f32),
     ) anyerror!void {
         const spawn_count = rand.intRangeAtMost(usize, self.min_entity_count_per_block, self.max_entity_count_per_block);
         const cell_size = self.sample_cell_size(size);
 
         for (0..spawn_count) |_| {
-            const rand_index = rand.intRangeAtMost(usize, 0, object_texture_ids.items.len - 1);
-            const texture_id = object_texture_ids.items[rand_index];
+            const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
+            std.debug.print("Sampling at rand val: {}\n", .{rand_val});
+            const rand_index: usize = try helper.random_sample(rand_val, weight_cumsum);
+            std.debug.print("Chosen rand index: {}\n", .{rand_index});
+            const texture_id: usize = object_texture_ids.items[rand_index];
 
             const strat_x: f32 = @floatFromInt(rand.intRangeAtMost(usize, 0, self.stratified_cells_x - 1));
             const strat_y: f32 = @floatFromInt(rand.intRangeAtMost(usize, 0, self.stratified_cells_y - 1));
