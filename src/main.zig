@@ -104,8 +104,20 @@ pub fn main(init: std.process.Init) anyerror!void {
     var block_texture_ids: std.ArrayList(res.TextureId) = .empty;
     defer object_texture_ids.deinit(gpa);
     defer block_texture_ids.deinit(gpa);
-    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &object_texture_ids, &object_texture_paths, asset.Pivot.bottom_center);
-    try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &block_texture_ids, &block_texture_paths, asset.Pivot.top_left);
+
+    try asset_db.texture_db.getOrLoadTexturesByPaths(
+        gpa,
+        &object_texture_ids,
+        &object_texture_paths,
+        asset.Pivot.bottom_center,
+    );
+
+    try asset_db.texture_db.getOrLoadTexturesByPaths(
+        gpa,
+        &block_texture_ids,
+        &block_texture_paths,
+        asset.Pivot.top_left,
+    );
 
     for (object_texture_ids.items) |i| {
         std.debug.print("Object texture cached, cache id: {}\n", .{i});
@@ -168,7 +180,14 @@ pub fn main(init: std.process.Init) anyerror!void {
         stratifies_cells_y,
     );
 
-    try scene.setup_blocks(rand, block_size, &block_texture_ids, &object_texture_ids, &object_weight_cumsum);
+    try scene.setup_blocks(
+        rand,
+        block_size,
+        &asset_db.texture_db,
+        &block_texture_ids,
+        &object_texture_ids,
+        &object_weight_cumsum,
+    );
     defer scene.deinit();
 
     // vehicle object
@@ -235,7 +254,13 @@ pub fn main(init: std.process.Init) anyerror!void {
 
         if (vehicle.fuel > 0 and time_passed >= vehicle.next_move_time) {
             vehicle.next_move_time = time_passed + move_cooldown;
-            try scene.move(rand, vehicle.move_speed * delta_time, &object_texture_ids, &object_weight_cumsum);
+            try scene.move(
+                rand,
+                vehicle.move_speed * delta_time,
+                &asset_db.texture_db,
+                &object_texture_ids,
+                &object_weight_cumsum,
+            );
         }
 
         // Render to Render Texture

@@ -22,6 +22,7 @@ pub const Scene = struct {
     stratified_cells_x: usize,
     stratified_cells_y: usize,
     spawned_entities: std.ArrayList(SpawnedEntity),
+    disabled_entities: std.Deque(usize),
     curr_entity_id: usize,
 
     pub fn init(
@@ -45,6 +46,7 @@ pub const Scene = struct {
             .stratified_cells_y = stratified_cells_y,
             .scene_blocks = .empty,
             .spawned_entities = .empty,
+            .disabled_entities = .empty,
             .curr_entity_id = 0,
         };
     }
@@ -58,6 +60,7 @@ pub const Scene = struct {
         self: *Self,
         rand: std.Random,
         block_size: rl.Vector2,
+        texture_db: *const asset.TextureDatabase,
         block_texture_ids: *const std.ArrayList(res.TextureId),
         object_texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
@@ -74,8 +77,18 @@ pub const Scene = struct {
                 block_size.x,
                 block_size.y,
             ), render.ImageRenderer.init(texture_id));
+
             try self.scene_blocks.pushBack(self.gpa, new_block);
-            try self.spawn(rand, new_block.position, rl.Vector2.init(new_block.size.x, 2), object_texture_ids, weight_cumsum);
+
+            try self.spawn(
+                rand,
+                new_block.position,
+                rl.Vector2.init(new_block.size.x, 2),
+                texture_db,
+                object_texture_ids,
+                weight_cumsum,
+            );
+
             x += new_block.size.x;
         }
     }
@@ -84,6 +97,7 @@ pub const Scene = struct {
         self: *Self,
         rand: std.Random,
         move_amount: f32,
+        texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
     ) anyerror!void {
@@ -98,8 +112,9 @@ pub const Scene = struct {
 
         const front: SceneBlock = self.scene_blocks.front() orelse return SceneError.BlockNotFound;
         if (front.position.x + front.size.x < 0) {
-            try self.pave(rand, object_texture_ids, weight_cumsum);
+            try self.pave(rand, texture_db, object_texture_ids, weight_cumsum);
         }
+        self.disable_offscreen_entities();
     }
 
     pub fn draw(self: *const Self, texture_db: *const asset.TextureDatabase) void {
@@ -108,6 +123,9 @@ pub const Scene = struct {
             blk.renderer.draw(texture_db, blk.position);
         }
         for (self.spawned_entities.items) |e| {
+            if (!e.enabled) {
+                continue;
+            }
             e.renderer.draw(texture_db, e.position);
         }
     }
@@ -115,6 +133,7 @@ pub const Scene = struct {
     fn pave(
         self: *Self,
         rand: std.Random,
+        texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
     ) anyerror!void {
@@ -123,7 +142,14 @@ pub const Scene = struct {
 
         unloaded_front.position.x = back.position.x + back.size.x;
         try self.scene_blocks.pushBack(self.gpa, unloaded_front);
-        try self.spawn(rand, unloaded_front.position, rl.Vector2.init(unloaded_front.size.x, 2), object_texture_ids, weight_cumsum);
+        try self.spawn(
+            rand,
+            unloaded_front.position,
+            rl.Vector2.init(unloaded_front.size.x, 2),
+            texture_db,
+            object_texture_ids,
+            weight_cumsum,
+        );
     }
 
     fn spawn(
@@ -131,11 +157,12 @@ pub const Scene = struct {
         rand: std.Random,
         position: rl.Vector2,
         size: rl.Vector2,
+        texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
     ) anyerror!void {
         const spawn_count = rand.intRangeAtMost(usize, self.min_entity_count_per_block, self.max_entity_count_per_block);
-        const cell_size = self.sample_cell_size(size);
+        const cell_size = helper.compute_cell_size(size, self.stratified_cells_x, self.stratified_cells_y);
 
         for (0..spawn_count) |_| {
             const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
@@ -151,26 +178,30 @@ pub const Scene = struct {
             const pos_in_blk = rl.Vector2.init(cell_size.x * strat_x + cell_x, cell_size.y * strat_y + cell_y);
             const pos_in_scene = pos_in_blk.add(position);
 
+            const texture_res = texture_db.map.get(texture_id) orelse unreachable;
+            const texture_size: rl.Vector2 = .init(
+                @floatFromInt(texture_res.texture.width),
+                @floatFromInt(texture_res.texture.height),
+            );
             const spawned: SpawnedEntity = SpawnedEntity.init(
                 self.curr_entity_id,
                 pos_in_scene,
+                texture_size,
                 render.ImageRenderer.init(texture_id),
+                true,
             );
             try self.spawned_entities.append(self.gpa, spawned);
             self.curr_entity_id += 1;
         }
     }
 
-    fn sample_cell_size(
-        self: *const Self,
-        block_size: rl.Vector2,
-    ) rl.Vector2 {
-        const strat_x_f: f32 = @floatFromInt(self.stratified_cells_x);
-        const strat_y_f: f32 = @floatFromInt(self.stratified_cells_y);
-        return rl.Vector2.init(
-            block_size.x / strat_x_f,
-            block_size.y / strat_y_f,
-        );
+    fn disable_offscreen_entities(self: *Self) void {
+        for (self.spawned_entities.items) |*e| {
+            if (!helper.is_rect_offscreen(e.position, e.size)) {
+                continue;
+            }
+            e.enabled = false;
+        }
     }
 };
 
@@ -189,9 +220,17 @@ pub const SpawnedEntity = struct {
     const Self = @This();
     entity: res.Entity,
     position: rl.Vector2,
+    size: rl.Vector2,
     renderer: render.ImageRenderer,
+    enabled: bool,
 
-    pub fn init(entity: res.Entity, position: rl.Vector2, renderer: render.ImageRenderer) Self {
-        return .{ .entity = entity, .position = position, .renderer = renderer };
+    pub fn init(entity: res.Entity, position: rl.Vector2, size: rl.Vector2, renderer: render.ImageRenderer, enabled: bool) Self {
+        return .{
+            .entity = entity,
+            .position = position,
+            .size = size,
+            .renderer = renderer,
+            .enabled = enabled,
+        };
     }
 };
