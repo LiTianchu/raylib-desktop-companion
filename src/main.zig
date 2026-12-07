@@ -72,8 +72,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     defer rl.unloadMusicStream(music_track);
     rl.playMusicStream(music_track);
 
-    const pan: f32 = 0.0; // Default audio pan center [-1.0f..1.0f]
-    rl.setMusicPan(music_track, pan);
+    const music_pan: f32 = 0.0; // Default audio pan center [-1.0f..1.0f]
+    rl.setMusicPan(music_track, music_pan);
 
     const volume: f32 = 0.8; // Default audio volume [0.0f..1.0f]
     rl.setMusicVolume(music_track, volume);
@@ -113,9 +113,23 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     const block_size: rl.Vector2 = rl.Vector2.init(128, 32);
     const scene_y: f32 = render_texture_size.y - block_size.y;
-    var scene: Scene = Scene.init(gpa, scene_y, render_texture_size.x, 0.0);
+    const min_entity_count_per_block: usize = 2;
+    const max_entity_count_per_block: usize = 12;
+    const stratifies_cells_x: usize = 4;
+    const stratifies_cells_y: usize = 2;
 
-    try scene.setup_blocks(rand, block_size, &block_texture_ids);
+    var scene: Scene = Scene.init(
+        gpa,
+        scene_y,
+        render_texture_size.x,
+        0.0,
+        min_entity_count_per_block,
+        max_entity_count_per_block,
+        stratifies_cells_x,
+        stratifies_cells_y,
+    );
+
+    try scene.setup_blocks(rand, block_size, &block_texture_ids, &object_texture_ids);
     defer scene.deinit();
 
     const render_texture = try rl.loadRenderTexture(@intFromFloat(render_texture_size.x), @intFromFloat(render_texture_size.y));
@@ -153,9 +167,10 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
 
         if (vehicle.fuel > 0) {
-            try scene.move(vehicle.move_speed * delta_time);
+            try scene.move(rand, vehicle.move_speed * delta_time, &object_texture_ids);
         }
 
+        // Render to Render Texture
         rl.beginTextureMode(render_texture);
         rl.clearBackground(.blank);
         scene.draw(&asset_db.texture_db);
