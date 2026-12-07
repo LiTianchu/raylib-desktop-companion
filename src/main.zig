@@ -107,23 +107,27 @@ pub fn main(init: std.process.Init) anyerror!void {
     try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &object_texture_ids, &object_texture_paths, asset.Pivot.bottom_center);
     try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &block_texture_ids, &block_texture_paths, asset.Pivot.top_left);
 
-    // 0..5
     for (object_texture_ids.items) |i| {
         std.debug.print("Object texture cached, cache id: {}\n", .{i});
     }
 
-    // 6..9
     for (block_texture_ids.items) |i| {
         std.debug.print("Block texture cached, cache id: {}\n", .{i});
     }
 
     // Build Random Weights Cumsum Array =========================
     var object_weight: std.StringHashMap(f32) = .init(gpa);
-    try object_weight.put("assets/objects/Bench_2_down_Overgrown_Green.png", 2);
-    try object_weight.put("assets/objects/Stop-sign_Down_2_Overgrown_Bleak-Yellow.png", 1);
+    try object_weight.put("assets/objects/Bench_2_down_Overgrown_Green.png", 0.7);
+    try object_weight.put("assets/objects/Bush_1_Green.png", 3);
+    try object_weight.put("assets/objects/Bush_2_Green.png", 3);
+    try object_weight.put("assets/objects/Grass_1_Green.png", 10);
+    try object_weight.put("assets/objects/Stop-sign_Down_2_Overgrown_Bleak-Yellow.png", 0.8);
     try object_weight.put("assets/objects/Street-Light_1_Side.png", 1);
-    try object_weight.put("assets/objects/Street-Light_4_Side_Overgrown_Green.png", 2);
-    try object_weight.put("assets/objects/Traffic-cone.png", 4);
+    try object_weight.put("assets/objects/Street-Light_4_Side_Overgrown_Green.png", 1);
+    try object_weight.put("assets/objects/Traffic-cone.png", 1);
+    try object_weight.put("assets/objects/Tree_3_Normal_Green.png", 4);
+    try object_weight.put("assets/objects/Tree_5_Big_Green.png", 2);
+    try object_weight.put("assets/objects/Tree_9_Small-oak_Green.png", 3);
     try object_weight.put("assets/objects/Vending-machine_Blue_Overgrown_Green.png", 0.5);
     var object_weight_cumsum: std.ArrayList(f32) = .empty;
     defer object_weight_cumsum.deinit(gpa);
@@ -142,7 +146,11 @@ pub fn main(init: std.process.Init) anyerror!void {
     std.debug.print("| Total: {}\n", .{object_weight_cumsum.last() orelse 0});
     // =========================
 
-    const block_size: rl.Vector2 = rl.Vector2.init(128, 32);
+    const sample_block: asset.TextureResource = asset_db.texture_db.map.get(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
+    const block_size: rl.Vector2 = rl.Vector2.init(
+        @floatFromInt(sample_block.texture.width),
+        @floatFromInt(sample_block.texture.height),
+    );
     const scene_y: f32 = render_texture_size.y - block_size.y;
     const min_entity_count_per_block: usize = 2;
     const max_entity_count_per_block: usize = 12;
@@ -169,7 +177,10 @@ pub fn main(init: std.process.Init) anyerror!void {
     const vehicle_position: rl.Vector2 = .init(render_texture_size.x / 2.0, render_texture_size.y - block_size.y);
     const initial_fuel: f32 = 0.5;
     const fuel_reduce_speed: f32 = 0.001;
-    const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath("assets/character/car.png", asset.Pivot.bottom_center);
+    const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
+        "assets/character/car.png",
+        asset.Pivot.bottom_center,
+    );
     var vehicle: Vehicle = Vehicle.init(
         move_speed,
         next_move_time,
@@ -179,7 +190,10 @@ pub fn main(init: std.process.Init) anyerror!void {
         render.ImageRenderer.init(vehicle_texture_id),
     );
 
-    const render_texture = try rl.loadRenderTexture(@intFromFloat(render_texture_size.x), @intFromFloat(render_texture_size.y));
+    const render_texture = try rl.loadRenderTexture(
+        @intFromFloat(render_texture_size.x),
+        @intFromFloat(render_texture_size.y),
+    );
     defer rl.unloadRenderTexture(render_texture);
     rl.setTextureFilter(render_texture.texture, .point);
 
@@ -191,7 +205,12 @@ pub fn main(init: std.process.Init) anyerror!void {
     };
 
     // negative height flips the render texture, since OpenGL's Y is inverted
-    const draw_src = rl.Rectangle{ .x = 0, .y = 0, .width = render_texture_size.x, .height = -render_texture_size.y };
+    const draw_src = rl.Rectangle{
+        .x = 0,
+        .y = 0,
+        .width = render_texture_size.x,
+        .height = -render_texture_size.y,
+    };
 
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
@@ -234,10 +253,29 @@ pub fn main(init: std.process.Init) anyerror!void {
         rl.clearBackground(.blank);
 
         var mouse_pos_text_buf: [64]u8 = undefined;
-        const mouse_pos_text: [:0]const u8 = try std.mem.printSentinel(&mouse_pos_text_buf, "Mouse pos: ({}, {})", .{ mouse_pos.x, mouse_pos.y }, 0);
+        const mouse_pos_text: [:0]const u8 = try std.mem.printSentinel(
+            &mouse_pos_text_buf,
+            "Mouse pos: ({}, {})",
+            .{ mouse_pos.x, mouse_pos.y },
+            0,
+        );
         var key_down_text_buf: [64]u8 = undefined;
-        const key_down_text: [:0]const u8 = try std.mem.printSentinel(&key_down_text_buf, "Key Down: {}", .{key_down}, 0);
-        rl.drawTexturePro(render_texture.texture, draw_src, draw_dest, .{ .x = 0, .y = 0 }, 0, .white);
+        const key_down_text: [:0]const u8 = try std.mem.printSentinel(
+            &key_down_text_buf,
+            "Key Down: {}",
+            .{key_down},
+            0,
+        );
+
+        // draw the render texture on screen
+        rl.drawTexturePro(
+            render_texture.texture,
+            draw_src,
+            draw_dest,
+            .{ .x = 0, .y = 0 },
+            0,
+            .white,
+        );
 
         rl.drawText(mouse_pos_text, 30, screen_height - 40, 32, .sky_blue);
         rl.drawText(key_down_text, screen_width - 200, screen_height - 40, 32, .sky_blue);
