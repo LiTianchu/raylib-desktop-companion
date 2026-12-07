@@ -58,7 +58,9 @@ pub const Scene = struct {
         rand: std.Random,
         block_size: rl.Vector2,
         block_texture_ids: *const std.ArrayList(res.TextureId),
+        texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
+        object_weights: *const std.StringHashMap(f32),
     ) anyerror!void {
         if (block_texture_ids.items.len == 0) {
             return SceneError.ResourceNotInitialized;
@@ -73,7 +75,7 @@ pub const Scene = struct {
                 block_size.y,
             ), render.ImageRenderer.init(texture_id));
             try self.scene_blocks.pushBack(self.gpa, new_block);
-            try self.spawn(rand, new_block.position, rl.Vector2.init(new_block.size.x, 2), object_texture_ids);
+            try self.spawn(rand, new_block.position, rl.Vector2.init(new_block.size.x, 2), texture_db, object_texture_ids, object_weights);
             x += new_block.size.x;
         }
     }
@@ -82,7 +84,9 @@ pub const Scene = struct {
         self: *Self,
         rand: std.Random,
         move_amount: f32,
+        texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
+        object_weights: *const std.StringHashMap(f32),
     ) anyerror!void {
         for (0..self.scene_blocks.len) |i| {
             var blk: *SceneBlock = self.scene_blocks.atPtr(i);
@@ -95,7 +99,7 @@ pub const Scene = struct {
 
         const front: SceneBlock = self.scene_blocks.front() orelse return SceneError.BlockNotFound;
         if (front.position.x + front.size.x < 0) {
-            try self.pave(rand, object_texture_ids);
+            try self.pave(rand, texture_db, object_texture_ids, object_weights);
         }
     }
 
@@ -109,13 +113,19 @@ pub const Scene = struct {
         }
     }
 
-    fn pave(self: *Self, rand: std.Random, object_texture_ids: *const std.ArrayList(res.TextureId)) anyerror!void {
+    fn pave(
+        self: *Self,
+        rand: std.Random,
+        texture_db: *const asset.TextureDatabase,
+        object_texture_ids: *const std.ArrayList(res.TextureId),
+        object_weights: *const std.StringHashMap(f32),
+    ) anyerror!void {
         var unloaded_front: SceneBlock = self.scene_blocks.popFront() orelse return SceneError.BlockNotFound;
         const back: SceneBlock = self.scene_blocks.back() orelse return SceneError.BlockNotFound;
 
         unloaded_front.position.x = back.position.x + back.size.x;
         try self.scene_blocks.pushBack(self.gpa, unloaded_front);
-        try self.spawn(rand, unloaded_front.position, rl.Vector2.init(unloaded_front.size.x, 2), object_texture_ids);
+        try self.spawn(rand, unloaded_front.position, rl.Vector2.init(unloaded_front.size.x, 2), texture_db, object_texture_ids, object_weights);
     }
 
     fn spawn(
@@ -123,10 +133,23 @@ pub const Scene = struct {
         rand: std.Random,
         position: rl.Vector2,
         size: rl.Vector2,
+        texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
+        object_weights: *const std.StringHashMap(f32),
     ) anyerror!void {
         const spawn_count = rand.intRangeAtMost(usize, self.min_entity_count_per_block, self.max_entity_count_per_block);
         const cell_size = self.sample_cell_size(size);
+        var weight_cumsum: [6]f32 = undefined;
+        for (object_texture_ids.items, 0..) |id, i| {
+            const texture_res: asset.TextureResource = texture_db.map.get(id) orelse unreachable;
+            const weight = object_weights.get(texture_res.path) orelse unreachable;
+            if (i > 0) {
+                weight_cumsum[i] = weight_cumsum[i - 1] + weight;
+            } else {
+                weight_cumsum[i] = weight;
+            }
+        }
+
         for (0..spawn_count) |_| {
             const rand_index = rand.intRangeAtMost(usize, 0, object_texture_ids.items.len - 1);
             const texture_id = object_texture_ids.items[rand_index];
@@ -144,6 +167,7 @@ pub const Scene = struct {
                 render.ImageRenderer.init(texture_id),
             );
             try self.spawned_entities.append(self.gpa, spawned);
+            self.curr_entity_id += 1;
         }
     }
 

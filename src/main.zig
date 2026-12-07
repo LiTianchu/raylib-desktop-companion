@@ -108,6 +108,24 @@ pub fn main(init: std.process.Init) anyerror!void {
     try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &object_texture_ids, &object_texture_paths, asset.Pivot.bottom_center);
     try asset_db.texture_db.getOrLoadTexturesByPaths(gpa, &block_texture_ids, &block_texture_paths, asset.Pivot.top_left);
 
+    // 0..5
+    for (object_texture_ids.items) |i| {
+        std.debug.print("Object texture cached, cache id: {}\n", .{i});
+    }
+
+    // 6..9
+    for (block_texture_ids.items) |i| {
+        std.debug.print("Block texture cached, cache id: {}\n", .{i});
+    }
+
+    var object_weight: std.StringHashMap(f32) = .init(gpa);
+    try object_weight.put("assets/objects/Bench_2_down_Overgrown_Green.png", 2);
+    try object_weight.put("assets/objects/Stop-sign_Down_2_Overgrown_Bleak-Yellow.png", 1);
+    try object_weight.put("assets/objects/Street-Light_1_Side.png", 1);
+    try object_weight.put("assets/objects/Street-Light_4_Side_Overgrown_Green.png", 2);
+    try object_weight.put("assets/objects/Traffic-cone.png", 4);
+    try object_weight.put("assets/objects/Vending-machine_Blue_Overgrown_Green.png", 0.5);
+
     const block_size: rl.Vector2 = rl.Vector2.init(128, 32);
     const scene_y: f32 = render_texture_size.y - block_size.y;
     const min_entity_count_per_block: usize = 2;
@@ -126,7 +144,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         stratifies_cells_y,
     );
 
-    try scene.setup_blocks(rand, block_size, &block_texture_ids, &object_texture_ids);
+    try scene.setup_blocks(rand, block_size, &block_texture_ids, &asset_db.texture_db, &object_texture_ids, &object_weight);
     defer scene.deinit();
 
     // vehicle object
@@ -182,7 +200,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
         if (vehicle.fuel > 0 and time_passed >= vehicle.next_move_time) {
             vehicle.next_move_time = time_passed + move_cooldown;
-            try scene.move(rand, vehicle.move_speed * delta_time, &object_texture_ids);
+            try scene.move(rand, vehicle.move_speed * delta_time, &asset_db.texture_db, &object_texture_ids, &object_weight);
         }
 
         // Render to Render Texture
