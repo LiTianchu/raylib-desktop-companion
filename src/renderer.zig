@@ -9,7 +9,7 @@ pub const ImageRenderer = struct {
         return .{ .texture_id = texture_id };
     }
 
-    pub fn draw_job(self: *const Self, texture_db: *const asset.TextureDatabase, position: rl.Vector2) !DrawJob {
+    pub fn drawJob(self: *const Self, texture_db: *const asset.TextureDatabase, position: rl.Vector2) !DrawJob {
         const texture_res: *asset.TextureResource = try texture_db.getTextureById(self.texture_id);
         return .{
             .texture_id = self.texture_id,

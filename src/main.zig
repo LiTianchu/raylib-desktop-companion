@@ -184,7 +184,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     defer scene.deinit();
 
-    try scene.setup_blocks(
+    try scene.setupBlocks(
         rand,
         block_size,
         &asset_db.texture_db,
@@ -235,6 +235,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     };
 
     var draw_jobs: std.ArrayList(render.DrawJob) = .empty;
+    defer draw_jobs.deinit(gpa);
 
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
@@ -276,7 +277,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         // all the blocks, all the items, and the vehicle
         try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 1);
         try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db);
-        const vehicle_draw_job = try vehicle.draw_job(&asset_db.texture_db);
+        const vehicle_draw_job = try vehicle.drawJob(&asset_db.texture_db);
         draw_jobs.appendAssumeCapacity(vehicle_draw_job);
 
         rl.endTextureMode();

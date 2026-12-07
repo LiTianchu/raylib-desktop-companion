@@ -60,7 +60,7 @@ pub const Scene = struct {
         self.disabled_entities.deinit(self.gpa);
     }
 
-    pub fn setup_blocks(
+    pub fn setupBlocks(
         self: *Self,
         rand: std.Random,
         block_size: rl.Vector2,
@@ -118,20 +118,20 @@ pub const Scene = struct {
         if (front.position.x + front.size.x < 0) {
             try self.pave(rand, texture_db, object_texture_ids, weight_cumsum);
         }
-        try self.disable_offscreen_entities();
+        try self.disableOffscreenEntities();
     }
 
     pub fn collectDrawJobsAssumeCapacity(self: *const Self, result: *std.ArrayList(render.DrawJob), texture_db: *const asset.TextureDatabase) !void {
         for (0..self.scene_blocks.len) |i| {
             const blk = self.scene_blocks.atPtr(i);
-            const job = try blk.renderer.draw_job(texture_db, blk.position);
+            const job = try blk.renderer.drawJob(texture_db, blk.position);
             result.appendAssumeCapacity(job);
         }
         for (self.spawned_entities.items) |e| {
             if (!e.enabled) {
                 continue;
             }
-            const job = try e.renderer.draw_job(texture_db, e.position);
+            const job = try e.renderer.drawJob(texture_db, e.position);
             result.appendAssumeCapacity(job);
         }
     }
@@ -168,11 +168,11 @@ pub const Scene = struct {
         weight_cumsum: *const std.ArrayList(f32),
     ) anyerror!void {
         const spawn_count = rand.intRangeAtMost(usize, self.min_entity_count_per_block, self.max_entity_count_per_block);
-        const cell_size = helper.compute_cell_size(size, self.stratified_cells_x, self.stratified_cells_y);
+        const cell_size = helper.computeCellSize(size, self.stratified_cells_x, self.stratified_cells_y);
 
         for (0..spawn_count) |_| {
             const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
-            const rand_index: usize = try helper.sample_weighted_cumsum(rand_val, weight_cumsum);
+            const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, weight_cumsum);
             const texture_id: usize = object_texture_ids.items[rand_index];
 
             const strat_x: f32 = @floatFromInt(rand.intRangeAtMost(usize, 0, self.stratified_cells_x - 1));
@@ -211,12 +211,12 @@ pub const Scene = struct {
         }
     }
 
-    fn disable_offscreen_entities(self: *Self) anyerror!void {
+    fn disableOffscreenEntities(self: *Self) anyerror!void {
         for (self.spawned_entities.items, 0..) |*e, i| {
             // skip if it is already disabled or it is still visible on screen
             const sample_block: SceneBlock = self.scene_blocks.front() orelse unreachable;
             if (!e.enabled or
-                helper.check_rect_overlap(
+                helper.checkRectOverlap(
                     .init(-e.size.x / 2.0, 0),
                     .init(self.scene_width + e.size.x + sample_block.size.x, self.scene_height), // have some padding in x dir
                     e.position,

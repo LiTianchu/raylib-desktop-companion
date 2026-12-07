@@ -7,14 +7,14 @@ const GeneralError = error{
     InvalidCollection,
 };
 
-pub fn check_rect_overlap(rect1_pos: rl.Vector2, rect1_size: rl.Vector2, rect2_pos: rl.Vector2, rect2_size: rl.Vector2) bool {
+pub fn checkRectOverlap(rect1_pos: rl.Vector2, rect1_size: rl.Vector2, rect2_pos: rl.Vector2, rect2_size: rl.Vector2) bool {
     return rl.checkCollisionRecs(
         .init(rect1_pos.x, rect1_pos.y, rect1_size.x, rect1_size.y),
         .init(rect2_pos.x, rect2_pos.y, rect2_size.x, rect2_size.y),
     );
 }
 
-pub fn compute_cell_size(full_grid_size: rl.Vector2, cell_count_x: usize, cell_count_y: usize) rl.Vector2 {
+pub fn computeCellSize(full_grid_size: rl.Vector2, cell_count_x: usize, cell_count_y: usize) rl.Vector2 {
     const x_f: f32 = @floatFromInt(cell_count_x);
     const y_f: f32 = @floatFromInt(cell_count_y);
     return rl.Vector2.init(
@@ -23,7 +23,7 @@ pub fn compute_cell_size(full_grid_size: rl.Vector2, cell_count_x: usize, cell_c
     );
 }
 
-pub fn sample_weighted_cumsum(
+pub fn sampleWeightedCumsum(
     rand_val: f32,
     weight_cumsum: *const std.ArrayList(f32),
 ) GeneralError!usize {
