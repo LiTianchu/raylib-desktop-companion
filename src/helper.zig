@@ -3,6 +3,7 @@ const GeneralError = error{
     NotFound,
     OutOfRange,
     EmptyCollection,
+    InvalidCollection,
 };
 
 pub fn random_sample(
@@ -13,15 +14,27 @@ pub fn random_sample(
         return GeneralError.EmptyCollection;
     }
 
-    if (rand_val < 0.0 or rand_val > (weight_cumsum.last() orelse 0)) {
+    const total = weight_cumsum.last() orelse 0;
+
+    if (!(total > 0.0)) {
+        return GeneralError.InvalidCollection;
+    }
+
+    if (rand_val < 0.0 or rand_val > total) {
         return GeneralError.OutOfRange;
+    }
+
+    var final_rand_val: f32 = rand_val;
+    // fix edge case where the first weight is a zero weight
+    if (final_rand_val == 0.0) {
+        final_rand_val += 0.0001;
     }
 
     var start: usize = 0;
     var end: usize = weight_cumsum.items.len - 1;
     while (start < end) {
         const mid: usize = start + @divTrunc(end - start, 2);
-        if (weight_cumsum.items[mid] <= rand_val) {
+        if (weight_cumsum.items[mid] < final_rand_val) {
             start = mid + 1;
         } else {
             end = mid;
