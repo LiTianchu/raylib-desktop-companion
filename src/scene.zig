@@ -87,7 +87,7 @@ pub const Scene = struct {
             try self.spawn(
                 rand,
                 new_block.position,
-                rl.Vector2.init(new_block.size.x, 4),
+                rl.Vector2.init(new_block.size.x, 3),
                 texture_db,
                 object_texture_ids,
                 weight_cumsum,
@@ -121,17 +121,23 @@ pub const Scene = struct {
         try self.disableOffscreenEntities();
     }
 
-    pub fn collectDrawJobsAssumeCapacity(self: *const Self, result: *std.ArrayList(render.DrawJob), texture_db: *const asset.TextureDatabase) !void {
+    pub fn collectDrawJobsAssumeCapacity(
+        self: *const Self,
+        result: *std.ArrayList(render.DrawJob),
+        texture_db: *const asset.TextureDatabase,
+        block_z_order: isize,
+        object_z_order: isize,
+    ) !void {
         for (0..self.scene_blocks.len) |i| {
             const blk = self.scene_blocks.atPtr(i);
-            const job = try blk.renderer.drawJob(texture_db, blk.position);
+            const job = try blk.renderer.drawJob(texture_db, blk.position, block_z_order);
             result.appendAssumeCapacity(job);
         }
         for (self.spawned_entities.items) |e| {
             if (!e.enabled) {
                 continue;
             }
-            const job = try e.renderer.drawJob(texture_db, e.position);
+            const job = try e.renderer.drawJob(texture_db, e.position, object_z_order);
             result.appendAssumeCapacity(job);
         }
     }
@@ -151,7 +157,7 @@ pub const Scene = struct {
         try self.spawn(
             rand,
             unloaded_front.position,
-            rl.Vector2.init(unloaded_front.size.x, 2),
+            rl.Vector2.init(unloaded_front.size.x, 3),
             texture_db,
             object_texture_ids,
             weight_cumsum,

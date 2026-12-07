@@ -196,7 +196,11 @@ pub fn main(init: std.process.Init) anyerror!void {
     // vehicle object
     const move_speed: f32 = 40;
     const next_move_time: f32 = 0.0;
-    const vehicle_position: rl.Vector2 = .init(render_texture_size.x / 2.0, render_texture_size.y - block_size.y + 1);
+    const vehicle_y_offset: f32 = 2.5;
+    const vehicle_position: rl.Vector2 = .init(
+        render_texture_size.x / 2.0,
+        render_texture_size.y - block_size.y + vehicle_y_offset,
+    );
     const initial_fuel: f32 = 0.5;
     const fuel_reduce_speed: f32 = 0.001;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
@@ -237,6 +241,10 @@ pub fn main(init: std.process.Init) anyerror!void {
     var draw_jobs: std.ArrayList(render.DrawJob) = .empty;
     defer draw_jobs.deinit(gpa);
 
+    const block_z_order: isize = -1000;
+    const object_z_order: isize = 0;
+    const vehicle_z_order: isize = 0;
+
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
         // Variable update
@@ -269,17 +277,21 @@ pub fn main(init: std.process.Init) anyerror!void {
             );
         }
 
-        // Render to Render Texture
-        rl.beginTextureMode(render_texture);
-        rl.clearBackground(.blank);
-
+        // Collect draw jobs and prepare for drawing
         draw_jobs.clearRetainingCapacity();
         // all the blocks, all the items, and the vehicle
         try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 1);
-        try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db);
-        const vehicle_draw_job = try vehicle.drawJob(&asset_db.texture_db);
+        try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db, block_z_order, object_z_order);
+        const vehicle_draw_job = try vehicle.drawJob(&asset_db.texture_db, vehicle_z_order);
         draw_jobs.appendAssumeCapacity(vehicle_draw_job);
+        render.sortDrawJobs(&draw_jobs);
 
+        // Render to Render Texture
+        rl.beginTextureMode(render_texture);
+        rl.clearBackground(.blank);
+        for (draw_jobs.items) |job| {
+            render.draw(&job);
+        }
         rl.endTextureMode();
 
         // Draw

@@ -28,8 +28,8 @@ pub const Vehicle = struct {
         };
     }
 
-    pub fn drawJob(self: *const Self, texture_db: *const asset.TextureDatabase) !render.DrawJob {
-        const job = try self.renderer.drawJob(texture_db, self.position);
+    pub fn drawJob(self: *const Self, texture_db: *const asset.TextureDatabase, vehicle_z_order: isize) !render.DrawJob {
+        const job = try self.renderer.drawJob(texture_db, self.position, vehicle_z_order);
         return job;
     }
 };

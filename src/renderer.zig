@@ -1,3 +1,4 @@
+const std = @import("std");
 const rl = @import("raylib");
 const res = @import("resource.zig");
 const asset = @import("asset.zig");
@@ -9,17 +10,23 @@ pub const ImageRenderer = struct {
         return .{ .texture_id = texture_id };
     }
 
-    pub fn drawJob(self: *const Self, texture_db: *const asset.TextureDatabase, position: rl.Vector2) !DrawJob {
+    pub fn drawJob(
+        self: *const Self,
+        texture_db: *const asset.TextureDatabase,
+        position: rl.Vector2,
+        z_order: isize,
+    ) !DrawJob {
         const texture_res: *asset.TextureResource = try texture_db.getTextureById(self.texture_id);
         return .{
             .texture_id = self.texture_id,
             .texture_res = texture_res,
             .draw_position = position,
+            .z_order = z_order,
         };
     }
 };
 
-fn draw(draw_job: *const DrawJob) void {
+pub fn draw(draw_job: *const DrawJob) void {
     const texture_res = draw_job.texture_res;
     switch (texture_res.pivot) {
         asset.Pivot.top_left => {
@@ -34,17 +41,33 @@ fn draw(draw_job: *const DrawJob) void {
     }
 }
 
+fn drawJobComparator(_: void, x: DrawJob, y: DrawJob) bool {
+    // sort by z first
+    if (x.z_order != y.z_order) {
+        return x.z_order < y.z_order;
+    }
+
+    // for same z, use y sorting
+    return x.draw_position.y < y.draw_position.y;
+}
+
+pub fn sortDrawJobs(draw_jobs: *std.ArrayList(DrawJob)) void {
+    std.mem.sort(DrawJob, draw_jobs.items, {}, drawJobComparator);
+}
+
 pub const DrawJob = struct {
     const Self = @This();
     texture_id: res.TextureId,
     texture_res: *const asset.TextureResource,
     draw_position: rl.Vector2,
+    z_order: isize,
 
-    pub fn init(texture_id: res.TextureId, texture_res: *const asset.TextureResource, draw_position: rl.Vector2) Self {
+    pub fn init(texture_id: res.TextureId, texture_res: *const asset.TextureResource, draw_position: rl.Vector2, z_order: isize) Self {
         return .{
             .texture_id = texture_id,
             .texture_res = texture_res,
             .draw_position = draw_position,
+            .z_order = z_order,
         };
     }
 };
