@@ -87,7 +87,7 @@ pub const Scene = struct {
             try self.spawn(
                 rand,
                 new_block.position,
-                rl.Vector2.init(new_block.size.x, 2),
+                rl.Vector2.init(new_block.size.x, 4),
                 texture_db,
                 object_texture_ids,
                 weight_cumsum,
@@ -121,16 +121,18 @@ pub const Scene = struct {
         try self.disable_offscreen_entities();
     }
 
-    pub fn draw(self: *const Self, texture_db: *const asset.TextureDatabase) void {
+    pub fn collectDrawJobsAssumeCapacity(self: *const Self, result: *std.ArrayList(render.DrawJob), texture_db: *const asset.TextureDatabase) !void {
         for (0..self.scene_blocks.len) |i| {
             const blk = self.scene_blocks.atPtr(i);
-            blk.renderer.draw(texture_db, blk.position);
+            const job = try blk.renderer.draw_job(texture_db, blk.position);
+            result.appendAssumeCapacity(job);
         }
         for (self.spawned_entities.items) |e| {
             if (!e.enabled) {
                 continue;
             }
-            e.renderer.draw(texture_db, e.position);
+            const job = try e.renderer.draw_job(texture_db, e.position);
+            result.appendAssumeCapacity(job);
         }
     }
 
@@ -193,7 +195,7 @@ pub const Scene = struct {
                 recycled_entity.size = texture_size;
                 recycled_entity.renderer = .init(texture_id);
                 recycled_entity.enabled = true;
-                std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
+                // std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
             } else {
                 const spawned: SpawnedEntity = .init(
                     self.curr_entity_id,
@@ -203,7 +205,7 @@ pub const Scene = struct {
                     true,
                 );
                 try self.spawned_entities.append(self.gpa, spawned);
-                std.debug.print("Allocated new entity: {}\n", .{self.curr_entity_id});
+                // std.debug.print("Allocated new entity: {}\n", .{self.curr_entity_id});
                 self.curr_entity_id += 1;
             }
         }
@@ -224,7 +226,7 @@ pub const Scene = struct {
                 continue;
             }
 
-            std.debug.print("Disabled entity {}\n", .{e.entity});
+            // std.debug.print("Disabled entity {}\n", .{e.entity});
             e.enabled = false;
             try self.disabled_entities.pushFront(self.gpa, i);
             errdefer e.enabled = true;

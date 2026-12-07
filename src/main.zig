@@ -38,7 +38,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
     var time_passed: f32 = 0.0;
-    const move_cooldown: f32 = 0.015;
+    const move_cooldown: f32 = 0.00001;
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -147,7 +147,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     defer object_weight_cumsum.deinit(gpa);
     std.debug.print("Object Random Weight Cumsum: ", .{});
     for (object_texture_ids.items, 0..) |id, i| {
-        const texture_res: asset.TextureResource = asset_db.texture_db.map.get(id) orelse unreachable;
+        const texture_res: *asset.TextureResource = asset_db.texture_db.map.getPtr(id) orelse unreachable;
         const weight = object_weight.get(texture_res.path) orelse unreachable;
         if (i > 0) {
             try object_weight_cumsum.append(gpa, object_weight_cumsum.items[i - 1] + weight);
@@ -160,7 +160,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     std.debug.print("| Total: {}\n", .{object_weight_cumsum.last() orelse 0});
     // =========================
 
-    const sample_block: asset.TextureResource = asset_db.texture_db.map.get(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
+    const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
     const block_size: rl.Vector2 = rl.Vector2.init(
         @floatFromInt(sample_block.texture.width),
         @floatFromInt(sample_block.texture.height),
@@ -196,7 +196,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // vehicle object
     const move_speed: f32 = 40;
     const next_move_time: f32 = 0.0;
-    const vehicle_position: rl.Vector2 = .init(render_texture_size.x / 2.0, render_texture_size.y - block_size.y);
+    const vehicle_position: rl.Vector2 = .init(render_texture_size.x / 2.0, render_texture_size.y - block_size.y + 1);
     const initial_fuel: f32 = 0.5;
     const fuel_reduce_speed: f32 = 0.001;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
@@ -234,6 +234,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         .height = -render_texture_size.y,
     };
 
+    var draw_jobs: std.ArrayList(render.DrawJob) = .empty;
+
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
         // Variable update
@@ -269,8 +271,13 @@ pub fn main(init: std.process.Init) anyerror!void {
         // Render to Render Texture
         rl.beginTextureMode(render_texture);
         rl.clearBackground(.blank);
-        scene.draw(&asset_db.texture_db);
-        vehicle.draw(&asset_db.texture_db);
+
+        draw_jobs.clearRetainingCapacity();
+        // all the blocks, all the items, and the vehicle
+        try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 1);
+        try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db);
+        const vehicle_draw_job = try vehicle.draw_job(&asset_db.texture_db);
+        draw_jobs.appendAssumeCapacity(vehicle_draw_job);
 
         rl.endTextureMode();
 

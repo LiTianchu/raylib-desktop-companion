@@ -67,8 +67,8 @@ pub const TextureDatabase = struct {
         return id;
     }
 
-    pub fn getTextureById(self: *const Self, id: res.TextureId) AssetError!TextureResource {
-        return self.map.get(id) orelse AssetError.AssetNotLoaded;
+    pub fn getTextureById(self: *const Self, id: res.TextureId) AssetError!*TextureResource {
+        return self.map.getPtr(id) orelse AssetError.AssetNotLoaded;
     }
 };
 
