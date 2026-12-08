@@ -120,3 +120,16 @@ pub fn freeFileList(gpa: std.mem.Allocator, paths: *std.ArrayList([:0]const u8))
     }
     paths.deinit(gpa);
 }
+
+pub const SpritesheetConfig = struct {
+    const Self = @This();
+    rows: usize,
+    cols: usize,
+
+    pub fn init(rows: usize, cols: usize) Self {
+        return .{
+            .rows = rows,
+            .cols = cols,
+        };
+    }
+};

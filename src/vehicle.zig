@@ -3,6 +3,7 @@ const render = @import("renderer.zig");
 const rl = @import("raylib");
 const asset = @import("asset.zig");
 const helper = @import("helper.zig");
+const player = @import("player.zig");
 pub const Vehicle = struct {
     const Self = @This();
     move_speed: f32,
@@ -13,6 +14,7 @@ pub const Vehicle = struct {
     fuel_reduce_speed: f32,
     max_speed_fuel_threshold: f32,
     renderer: render.ImageRenderer,
+    player_character: *player.Character,
 
     pub fn init(
         move_speed: f32,
@@ -22,6 +24,7 @@ pub const Vehicle = struct {
         fuel_reduce_speed: f32,
         max_speed_fuel_threshold: f32,
         renderer: render.ImageRenderer,
+        player_character: *player.Character,
     ) Self {
         return .{
             .move_speed = move_speed,
@@ -32,6 +35,7 @@ pub const Vehicle = struct {
             .fuel_reduce_speed = fuel_reduce_speed,
             .max_speed_fuel_threshold = max_speed_fuel_threshold,
             .renderer = renderer,
+            .player_character = player_character,
         };
     }
 

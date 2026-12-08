@@ -86,7 +86,7 @@ pub const Scene = struct {
             const new_block = SceneBlock.init(rl.Vector2.init(x, self.horizon_y), rl.Vector2.init(
                 block_size.x,
                 block_size.y,
-            ), render.ImageRenderer.init(texture_id));
+            ), render.ImageRenderer.init(texture_id, null));
 
             try self.scene_blocks.pushBack(self.gpa, new_block);
 
@@ -205,7 +205,7 @@ pub const Scene = struct {
                 // reactivate the entity
                 recycled_entity.position = pos_in_scene;
                 recycled_entity.size = texture_size;
-                recycled_entity.renderer = .init(texture_id);
+                recycled_entity.renderer = .init(texture_id, null);
                 recycled_entity.enabled = true;
                 // std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
             } else {
@@ -213,7 +213,7 @@ pub const Scene = struct {
                     self.curr_entity_id,
                     pos_in_scene,
                     texture_size,
-                    .init(texture_id),
+                    .init(texture_id, null),
                     EntityType.decoration,
                     true,
                 );

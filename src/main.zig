@@ -3,7 +3,9 @@ const rl = @import("raylib");
 const res = @import("resource.zig");
 const asset = @import("asset.zig");
 const render = @import("renderer.zig");
+const anim = @import("animation.zig");
 const ui = @import("ui.zig");
+const player = @import("player.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
@@ -197,6 +199,26 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     // End initialize scene =======================
 
+    // Initialize Player Character object
+    const player_char_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
+        "assets/character/character_sheet_idle.png",
+        asset.Pivot.bottom_center,
+    );
+    const player_char_renderer: render.ImageRenderer = .init(
+        player_char_texture_id,
+        .{
+            .rows = 1,
+            .cols = 6,
+        },
+    );
+
+    var player_anim_image: anim.AnimatedImage = .init(gpa, "idle", player_char_renderer);
+    defer player_anim_image.deinit();
+    try player_anim_image.addClip("idle", .init(1, 1, 6, 1));
+
+    var player_char: player.Character = .init(player_anim_image);
+    // End initialize Player Character object ==============
+
     // Initialize Vehicle object =========================
     const move_speed: f32 = 60;
     const next_move_time: f32 = 0.0;
@@ -212,7 +234,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const full_speed_move_cooldown: f32 = 0.0165; // 60fps
     const min_speed_move_cooldown: f32 = 0.16;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
-        "assets/character/car.png",
+        "assets/vehicle/car.png",
         asset.Pivot.bottom_center,
     );
     var vehicle: Vehicle = .init(
@@ -222,7 +244,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         initial_fuel,
         fuel_reduce_speed,
         max_speed_fuel_threshold,
-        render.ImageRenderer.init(vehicle_texture_id),
+        render.ImageRenderer.init(vehicle_texture_id, null),
+        &player_char,
     );
     // End initialize vehicle object =======================
 

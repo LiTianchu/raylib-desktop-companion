@@ -3,12 +3,20 @@ const rl = @import("raylib");
 const res = @import("resource.zig");
 const asset = @import("asset.zig");
 const helper = @import("helper.zig");
+
 pub const ImageRenderer = struct {
     const Self = @This();
     texture_id: res.TextureId,
+    spritesheet_config: ?asset.SpritesheetConfig,
 
-    pub fn init(texture_id: res.TextureId) Self {
-        return .{ .texture_id = texture_id };
+    pub fn init(
+        texture_id: res.TextureId,
+        spritesheet_config: ?asset.SpritesheetConfig,
+    ) Self {
+        return .{
+            .texture_id = texture_id,
+            .spritesheet_config = spritesheet_config,
+        };
     }
 
     pub fn drawJob(
@@ -63,7 +71,12 @@ pub const DrawJob = struct {
     draw_position: rl.Vector2,
     z_order: isize,
 
-    pub fn init(texture_id: res.TextureId, texture_res: *const asset.TextureResource, draw_position: rl.Vector2, z_order: isize) Self {
+    pub fn init(
+        texture_id: res.TextureId,
+        texture_res: *const asset.TextureResource,
+        draw_position: rl.Vector2,
+        z_order: isize,
+    ) Self {
         return .{
             .texture_id = texture_id,
             .texture_res = texture_res,
