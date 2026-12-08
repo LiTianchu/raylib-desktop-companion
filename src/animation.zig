@@ -61,6 +61,19 @@ pub const AnimatedImage = struct {
         }
         self.curr_clip_progress_sec += delta_time;
         const total_sec = try self.getClipTotalSec(self.curr_clip);
+        const clip_ptr = self.clips.getPtr(self.curr_clip) orelse return AnimationError.ClipTagNotFound;
+        std.debug.assert(self.renderer.spritesheet_config != null);
+
+        const fr_coord: SpriteFrameCoord = try clip_ptr.getFrame(
+            self.renderer.spritesheet_config.?.cols,
+            self.curr_clip_progress_sec,
+        );
+
+        if (fr_coord.x != self.curr_fr_cell_x or fr_coord.y != self.curr_fr_cell_y) {
+            self.curr_fr_cell_x = fr_coord.x;
+            self.curr_fr_cell_y = fr_coord.y;
+            std.debug.print("Frame cell advanced at {}, new cell: ({},{})\n", .{ self.curr_clip_progress_sec, fr_coord.x, fr_coord.y });
+        }
 
         if (self.curr_clip_progress_sec >= total_sec) {
             self.is_playing_animation = false;
@@ -115,16 +128,10 @@ pub const AnimationClipConfig = struct {
     }
 
     pub fn getFrame(self: *const Self, cells_per_row: usize, clip_progress_sec: f32) AnimationError!SpriteFrameCoord {
-        const total_time: f32 = try self.totalSec(cells_per_row);
-        if (clip_progress_sec < 0.0) {
-            return AnimationError.InvalidAnimationProgress;
-        }
-        if (clip_progress_sec > total_time) {
-            return .init(
-                self.end_cell_x,
-                self.end_cell_y,
-            );
-        }
+        const fr_index: usize = try self.getFrameIndex(cells_per_row, clip_progress_sec);
+        const x: usize = fr_index % cells_per_row;
+        const y: usize = @divTrunc(fr_index, cells_per_row) + self.start_cell_y;
+        return .{ .x = x, .y = y };
     }
 
     pub fn totalFrames(self: *const Self, cells_per_row: usize) AnimationError!usize {
