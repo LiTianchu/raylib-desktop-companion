@@ -121,9 +121,13 @@ pub const AnimatedImage = struct {
             std.debug.print("Frame cell advanced at {}, new cell: ({},{})\n", .{ self.curr_clip_progress_sec, fr_coord.x, fr_coord.y });
         }
 
-        if (self.curr_clip_progress_sec >= total_sec) {
+        // stop animation if not looping and total sec reached
+        if (!clip_ptr.loop and self.curr_clip_progress_sec >= total_sec) {
             self.is_playing_animation = false;
             std.debug.print("Animation finished, total sec: {}!\n", .{self.curr_clip_progress_sec});
+        } else if (self.curr_clip_progress_sec >= total_sec) {
+            // wrap around the animation
+            self.curr_clip_progress_sec = 0.0;
         }
     }
 
@@ -141,8 +145,16 @@ pub const AnimationClipConfig = struct {
     end_cell_x: usize,
     end_cell_y: usize,
     frame_per_sec: f32,
+    loop: bool,
 
-    pub fn init(start_cell_x: usize, start_cell_y: usize, end_cell_x: usize, end_cell_y: usize, frame_per_sec: f32) Self {
+    pub fn init(
+        start_cell_x: usize,
+        start_cell_y: usize,
+        end_cell_x: usize,
+        end_cell_y: usize,
+        frame_per_sec: f32,
+        loop: bool,
+    ) Self {
         if (end_cell_x < start_cell_x or end_cell_y < start_cell_y) {
             @panic("AnimationClipConfig end_cell must be larger than start_cell!");
         }
@@ -152,6 +164,7 @@ pub const AnimationClipConfig = struct {
             .end_cell_x = end_cell_x,
             .end_cell_y = end_cell_y,
             .frame_per_sec = frame_per_sec,
+            .loop = loop,
         };
     }
 

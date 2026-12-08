@@ -215,7 +215,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var player_anim_image: anim.AnimatedImage = .init(gpa, player_char_renderer);
     defer player_anim_image.deinit();
-    try player_anim_image.addClip("idle", .init(1, 1, 6, 1, 2));
+    try player_anim_image.addClip("idle", .init(1, 1, 6, 1, 2, true));
     try player_anim_image.startNewAnimation("idle");
 
     var player_char: player.Character = .init(player_anim_image, player_position);
@@ -280,7 +280,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const block_z_order: isize = -1000;
     const object_z_order: isize = 0;
     const vehicle_z_order: isize = 0;
-    const player_char_z_order: isize = -1;
+    const player_char_z_order: isize = 1;
     // End initialize game world drawing =======================
 
     // Initialize UI Drawing ==========================
