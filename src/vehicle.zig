@@ -6,9 +6,11 @@ pub const Vehicle = struct {
     const Self = @This();
     move_speed: f32,
     next_move_time: f32,
+    prev_move_time: f32,
     position: rl.Vector2,
     fuel: f32,
     fuel_reduce_speed: f32,
+    max_speed_fuel_threshold: f32,
     renderer: render.ImageRenderer,
 
     pub fn init(
@@ -17,14 +19,17 @@ pub const Vehicle = struct {
         position: rl.Vector2,
         fuel: f32,
         fuel_reduce_speed: f32,
+        max_speed_fuel_threshold: f32,
         renderer: render.ImageRenderer,
     ) Self {
         return .{
             .move_speed = move_speed,
             .next_move_time = next_move_time,
+            .prev_move_time = 0,
             .position = position,
             .fuel = fuel,
             .fuel_reduce_speed = fuel_reduce_speed,
+            .max_speed_fuel_threshold = max_speed_fuel_threshold,
             .renderer = renderer,
         };
     }
@@ -33,6 +38,14 @@ pub const Vehicle = struct {
         self.fuel += amount;
         self.fuel = @max(0.0, @min(1.0, self.fuel));
         std.debug.print("Fuel: {}\n", .{self.fuel});
+    }
+
+    pub fn computeNextMoveCooldown(self: *Self, min_cd: f32, max_cd: f32) void {
+        const x = std.math.clamp(self.fuel / self.max_speed_fuel_threshold, 0.0, 1.0);
+        const t = -(@cos(std.math.pi * x) - 1.0) / 2.0; // sine
+        // const t = x * x * (3.0 - 2.0 * x); // smoothstep
+        const added = rl.math.lerp(min_cd, max_cd, t);
+        self.next_move_time = self.prev_move_time + added;
     }
 
     pub fn drawJob(self: *const Self, texture_db: *const asset.TextureDatabase, vehicle_z_order: isize) !render.DrawJob {

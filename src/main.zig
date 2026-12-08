@@ -38,7 +38,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
     var time_passed: f32 = 0.0;
-    const move_cooldown: f32 = 0.033;
+    const full_speed_move_cooldown: f32 = 0.0165; // 60fps
+    const min_speed_move_cooldown: f32 = 0.16;
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -200,19 +201,21 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.x / 2.0,
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
-    const initial_fuel: f32 = 0.5;
-    const fuel_reduce_speed: f32 = 0.1;
+    const initial_fuel: f32 = 1.0;
+    const fuel_reduce_speed: f32 = 0.03;
     const fuel_per_keystroke: f32 = 0.05;
+    const max_speed_fuel_threshold: f32 = 0.5;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
         "assets/character/car.png",
         asset.Pivot.bottom_center,
     );
-    var vehicle: Vehicle = Vehicle.init(
+    var vehicle: Vehicle = .init(
         move_speed,
         next_move_time,
         vehicle_position,
         initial_fuel,
         fuel_reduce_speed,
+        max_speed_fuel_threshold,
         render.ImageRenderer.init(vehicle_texture_id),
     );
 
@@ -266,8 +269,8 @@ pub fn main(init: std.process.Init) anyerror!void {
             vehicle.fuel -= vehicle.fuel_reduce_speed * delta_time;
         }
 
+        vehicle.computeNextMoveCooldown(min_speed_move_cooldown, full_speed_move_cooldown);
         if (vehicle.fuel > 0 and time_passed >= vehicle.next_move_time) {
-            vehicle.next_move_time = time_passed + move_cooldown;
             try scene.move(
                 rand,
                 @round(vehicle.move_speed * delta_time),
@@ -275,6 +278,7 @@ pub fn main(init: std.process.Init) anyerror!void {
                 &object_texture_ids,
                 &object_weight_cumsum,
             );
+            vehicle.prev_move_time = time_passed;
         }
 
         // Collect draw jobs and prepare for drawing
