@@ -86,7 +86,6 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     std.debug.print("Begin game loop...", .{});
     var was_key_down = false;
-    var left_paw = false;
 
     // scene
     var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
@@ -202,7 +201,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
     const initial_fuel: f32 = 0.5;
-    const fuel_reduce_speed: f32 = 0.01;
+    const fuel_reduce_speed: f32 = 0.1;
+    const fuel_per_keystroke: f32 = 0.05;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
         "assets/character/car.png",
         asset.Pivot.bottom_center,
@@ -250,9 +250,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         // Variable update
         const delta_time = rl.getFrameTime();
         time_passed += delta_time;
-        const key_down = anyKeyDown();
+        const key_down: bool = anyKeyDown();
         if (key_down and !was_key_down) {
-            left_paw = !left_paw;
+            vehicle.addFuel(fuel_per_keystroke);
         }
         was_key_down = key_down;
 

@@ -1,3 +1,4 @@
+const std = @import("std");
 const render = @import("renderer.zig");
 const rl = @import("raylib");
 const asset = @import("asset.zig");
@@ -26,6 +27,12 @@ pub const Vehicle = struct {
             .fuel_reduce_speed = fuel_reduce_speed,
             .renderer = renderer,
         };
+    }
+
+    pub fn addFuel(self: *Self, amount: f32) void {
+        self.fuel += amount;
+        self.fuel = @max(0.0, @min(1.0, self.fuel));
+        std.debug.print("Fuel: {}\n", .{self.fuel});
     }
 
     pub fn drawJob(self: *const Self, texture_db: *const asset.TextureDatabase, vehicle_z_order: isize) !render.DrawJob {
