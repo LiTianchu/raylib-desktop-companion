@@ -31,7 +31,20 @@ pub const ImageRenderer = struct {
             .texture_res = texture_res,
             .draw_position = position,
             .z_order = z_order,
+            .rect = null,
         };
+    }
+
+    pub fn frameDrawJob(
+        self: *const Self,
+        texture_db: *const asset.TextureDatabase,
+        position: rl.Vector2,
+        z_order: isize,
+        rect: rl.Rectangle,
+    ) !DrawJob {
+        var draw_job: DrawJob = try self.drawJob(texture_db, position, z_order);
+        draw_job.rect = rect;
+        return draw_job;
     }
 };
 
@@ -39,13 +52,18 @@ pub fn draw(draw_job: *const DrawJob) void {
     const texture_res = draw_job.texture_res;
     switch (texture_res.pivot) {
         asset.Pivot.top_left => {
-            rl.drawTextureV(texture_res.texture, helper.roundVector2(draw_job.draw_position), .white);
+            if (draw_job.rect == null) {
+                rl.drawTextureV(texture_res.texture, helper.roundVector2(draw_job.draw_position), .white);
+            } else {}
         },
         asset.Pivot.bottom_center => {
             const h_w: f32 = @floatFromInt(@divTrunc(texture_res.texture.width, 2));
             const t_h: f32 = @floatFromInt(texture_res.texture.height);
             const pos = rl.Vector2.init(@round(draw_job.draw_position.x - h_w), @round(draw_job.draw_position.y - t_h));
-            rl.drawTextureV(texture_res.texture, pos, .white);
+
+            if (draw_job.rect == null) {
+                rl.drawTextureV(texture_res.texture, pos, .white);
+            } else {}
         },
     }
 }
@@ -70,18 +88,21 @@ pub const DrawJob = struct {
     texture_res: *const asset.TextureResource,
     draw_position: rl.Vector2,
     z_order: isize,
+    rect: ?rl.Rectangle,
 
     pub fn init(
         texture_id: res.TextureId,
         texture_res: *const asset.TextureResource,
         draw_position: rl.Vector2,
         z_order: isize,
+        rect: ?rl.Rectangle,
     ) Self {
         return .{
             .texture_id = texture_id,
             .texture_res = texture_res,
             .draw_position = draw_position,
             .z_order = z_order,
+            .rect = rect,
         };
     }
 };

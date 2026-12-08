@@ -204,6 +204,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         "assets/character/character_sheet_idle.png",
         asset.Pivot.bottom_center,
     );
+    const player_position: rl.Vector2 = .init(render_texture_size.x / 2, render_texture_size.y - block_size.y);
     const player_char_renderer: render.ImageRenderer = .init(
         player_char_texture_id,
         .{
@@ -217,7 +218,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     try player_anim_image.addClip("idle", .init(1, 1, 6, 1, 2));
     try player_anim_image.startNewAnimation("idle");
 
-    var player_char: player.Character = .init(player_anim_image);
+    var player_char: player.Character = .init(player_anim_image, player_position);
     // End initialize Player Character object ==============
 
     // Initialize Vehicle object =========================
@@ -279,6 +280,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const block_z_order: isize = -1000;
     const object_z_order: isize = 0;
     const vehicle_z_order: isize = 0;
+    const player_char_z_order: isize = -1;
     // End initialize game world drawing =======================
 
     // Initialize UI Drawing ==========================
@@ -332,11 +334,13 @@ pub fn main(init: std.process.Init) anyerror!void {
 
         // Collect draw jobs and
         draw_jobs.clearRetainingCapacity();
-        // all the blocks, all the items, and the vehicle
-        try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 1);
+        // all the blocks, all the items, and the vehicle + character
+        try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 2);
         try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db, block_z_order, object_z_order);
         const vehicle_draw_job = try vehicle.drawJob(&asset_db.texture_db, vehicle_z_order);
+        const player_char_draw_job = try player_char.frameDrawJob(&asset_db.texture_db, player_char_z_order);
         draw_jobs.appendAssumeCapacity(vehicle_draw_job);
+        draw_jobs.appendAssumeCapacity(player_char_draw_job);
         render.sortDrawJobs(&draw_jobs);
         // ======================
 

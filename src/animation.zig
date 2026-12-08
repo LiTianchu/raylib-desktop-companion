@@ -1,5 +1,8 @@
 const std = @import("std");
 const render = @import("renderer.zig");
+const asset = @import("asset.zig");
+const rl = @import("raylib");
+const helper = @import("helper.zig");
 
 pub const SpriteFrameCoord = struct {
     x: usize,
@@ -52,7 +55,50 @@ pub const AnimatedImage = struct {
     }
 
     pub fn addClip(self: *Self, tag: [:0]const u8, clip: AnimationClipConfig) !void {
+        std.debug.assert(self.renderer.spritesheet_config != null);
+        if (clip.start_cell_x < 0 or
+            clip.start_cell_y < 0 or
+            clip.end_cell_x > self.renderer.spritesheet_config.?.cols or
+            clip.end_cell_y > self.renderer.spritesheet_config.?.rows)
+        {
+            @panic("AnimationClipConfig cell coordinate must be within the spritesheet cell count dimensions!");
+        }
+
         try self.clips.put(tag, clip);
+    }
+
+    pub fn getCurrFrameDrawRect(self: *const Self, texture_db: *const asset.TextureDatabase) !rl.Rectangle {
+        std.debug.assert(self.renderer.spritesheet_config != null);
+        const texture_res: *asset.TextureResource = try texture_db.getTextureById(self.renderer.texture_id);
+        const size_x: f32 = @floatFromInt(texture_res.texture.width);
+        const size_y: f32 = @floatFromInt(texture_res.texture.height);
+
+        const cell_size = helper.computeCellSize(
+            .init(size_x, size_y),
+            self.renderer.spritesheet_config.?.cols,
+            self.renderer.spritesheet_config.?.rows,
+        );
+
+        return .{
+            .x = @as(f32, @floatFromInt(self.curr_fr_cell_x)) * cell_size.x,
+            .y = @as(f32, @floatFromInt(self.curr_fr_cell_y)) * cell_size.y,
+            .width = cell_size.x,
+            .height = cell_size.y,
+        };
+    }
+
+    pub fn frameDrawJob(
+        self: *const Self,
+        texture_db: *const asset.TextureDatabase,
+        position: rl.Vector2,
+        z_order: isize,
+    ) !render.DrawJob {
+        return try self.renderer.frameDrawJob(
+            texture_db,
+            position,
+            z_order,
+            try self.getCurrFrameDrawRect(texture_db),
+        );
     }
 
     pub fn update(self: *Self, delta_time: f32) !void {
