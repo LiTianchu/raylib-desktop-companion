@@ -212,9 +212,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         },
     );
 
-    var player_anim_image: anim.AnimatedImage = .init(gpa, "idle", player_char_renderer);
+    var player_anim_image: anim.AnimatedImage = .init(gpa, "idle", player_char_renderer, true);
     defer player_anim_image.deinit();
-    try player_anim_image.addClip("idle", .init(1, 1, 6, 1));
+    try player_anim_image.addClip("idle", .init(1, 1, 6, 1, 2));
 
     var player_char: player.Character = .init(player_anim_image);
     // End initialize Player Character object ==============
@@ -326,6 +326,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         // End variable update ======================
 
         // Per frame preparation for drawing ======================
+        // Animation update
+        try player_char.updateAnimation(delta_time);
+
         // Collect draw jobs and
         draw_jobs.clearRetainingCapacity();
         // all the blocks, all the items, and the vehicle
