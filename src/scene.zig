@@ -16,6 +16,12 @@ const SceneError = error{
     TextureNotFound,
 };
 
+pub const ObjectDepth = struct {
+    vehicle_y: f32,
+    background_z_order: isize,
+    foreground_z_order: isize,
+};
+
 pub const Scene = struct {
     const Self = @This();
     gpa: std.mem.Allocator,
@@ -74,6 +80,7 @@ pub const Scene = struct {
         block_texture_ids: *const std.ArrayList(res.TextureId),
         object_texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
+        object_depth: ObjectDepth,
     ) anyerror!void {
         if (block_texture_ids.items.len == 0) {
             return SceneError.ResourceNotInitialized;
@@ -97,6 +104,7 @@ pub const Scene = struct {
                 texture_db,
                 object_texture_ids,
                 weight_cumsum,
+                object_depth,
             );
 
             x += new_block.size.x;
@@ -110,6 +118,7 @@ pub const Scene = struct {
         texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
+        object_depth: ObjectDepth,
     ) anyerror!void {
         for (0..self.scene_blocks.len) |i| {
             var blk: *SceneBlock = self.scene_blocks.atPtr(i);
@@ -122,7 +131,7 @@ pub const Scene = struct {
 
         const front: SceneBlock = self.scene_blocks.front() orelse return SceneError.BlockNotFound;
         if (front.position.x + front.size.x < 0) {
-            try self.pave(rand, texture_db, object_texture_ids, weight_cumsum);
+            try self.pave(rand, texture_db, object_texture_ids, weight_cumsum, object_depth);
         }
         try self.disableOffscreenEntities();
     }
@@ -132,7 +141,6 @@ pub const Scene = struct {
         result: *std.ArrayList(render.DrawJob),
         texture_db: *const asset.TextureDatabase,
         block_z_order: isize,
-        object_z_order: isize,
     ) !void {
         for (0..self.scene_blocks.len) |i| {
             const blk = self.scene_blocks.atPtr(i);
@@ -143,7 +151,7 @@ pub const Scene = struct {
             if (!e.enabled) {
                 continue;
             }
-            const job = try e.renderer.drawJob(texture_db, e.position, object_z_order);
+            const job = try e.renderer.drawJob(texture_db, e.position, e.z_order);
             result.appendAssumeCapacity(job);
         }
     }
@@ -154,6 +162,7 @@ pub const Scene = struct {
         texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
+        object_depth: ObjectDepth,
     ) anyerror!void {
         var unloaded_front: SceneBlock = self.scene_blocks.popFront() orelse return SceneError.BlockNotFound;
         const back: SceneBlock = self.scene_blocks.back() orelse return SceneError.BlockNotFound;
@@ -167,6 +176,7 @@ pub const Scene = struct {
             texture_db,
             object_texture_ids,
             weight_cumsum,
+            object_depth,
         );
     }
 
@@ -178,6 +188,7 @@ pub const Scene = struct {
         texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
+        object_depth: ObjectDepth,
     ) anyerror!void {
         const spawn_count = rand.intRangeAtMost(usize, self.min_entity_count_per_block, self.max_entity_count_per_block);
         const cell_size = helper.computeCellSize(size, self.stratified_cells_x, self.stratified_cells_y);
@@ -193,6 +204,11 @@ pub const Scene = struct {
             const cell_y = rand.float(f32) * cell_size.y;
             const pos_in_blk = rl.Vector2.init(cell_size.x * strat_x + cell_x, cell_size.y * strat_y + cell_y);
             const pos_in_scene = pos_in_blk.add(position);
+            // Equal Y stays in the background; only objects below the vehicle are foreground.
+            const z_order = if (pos_in_scene.y > object_depth.vehicle_y)
+                object_depth.foreground_z_order
+            else
+                object_depth.background_z_order;
 
             const texture_res = texture_db.map.get(texture_id) orelse unreachable;
             const texture_size: rl.Vector2 = .init(
@@ -204,6 +220,7 @@ pub const Scene = struct {
                 var recycled_entity: *SpawnedEntity = &self.spawned_entities.items[disabled_entity_index];
                 // reactivate the entity
                 recycled_entity.position = pos_in_scene;
+                recycled_entity.z_order = z_order;
                 recycled_entity.size = texture_size;
                 recycled_entity.renderer = .init(texture_id, null);
                 recycled_entity.enabled = true;
@@ -212,6 +229,7 @@ pub const Scene = struct {
                 const spawned: SpawnedEntity = .init(
                     self.curr_entity_id,
                     pos_in_scene,
+                    z_order,
                     texture_size,
                     .init(texture_id, null),
                     EntityType.decoration,
@@ -262,15 +280,17 @@ pub const SpawnedEntity = struct {
     const Self = @This();
     entity: res.Entity,
     position: rl.Vector2,
+    z_order: isize,
     size: rl.Vector2,
     renderer: render.ImageRenderer,
     entity_type: EntityType,
     enabled: bool,
 
-    pub fn init(entity: res.Entity, position: rl.Vector2, size: rl.Vector2, renderer: render.ImageRenderer, entity_type: EntityType, enabled: bool) Self {
+    pub fn init(entity: res.Entity, position: rl.Vector2, z_order: isize, size: rl.Vector2, renderer: render.ImageRenderer, entity_type: EntityType, enabled: bool) Self {
         return .{
             .entity = entity,
             .position = position,
+            .z_order = z_order,
             .size = size,
             .renderer = renderer,
             .entity_type = entity_type,

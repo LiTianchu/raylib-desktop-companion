@@ -118,7 +118,7 @@ pub const AnimatedImage = struct {
         if (fr_coord.x != self.curr_fr_cell_x or fr_coord.y != self.curr_fr_cell_y) {
             self.curr_fr_cell_x = fr_coord.x;
             self.curr_fr_cell_y = fr_coord.y;
-            std.debug.print("Frame cell advanced at {}, new cell: ({},{})\n", .{ self.curr_clip_progress_sec, fr_coord.x, fr_coord.y });
+            // std.debug.print("Frame cell advanced at {}, new cell: ({},{})\n", .{ self.curr_clip_progress_sec, fr_coord.x, fr_coord.y });
         }
 
         // stop animation if not looping and total sec reached

@@ -189,14 +189,6 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     defer scene.deinit();
 
-    try scene.setupBlocks(
-        rand,
-        block_size,
-        &asset_db.texture_db,
-        &block_texture_ids,
-        &object_texture_ids,
-        &object_weight_cumsum,
-    );
     // End initialize scene =======================
 
     // Initialize Player Character object
@@ -204,7 +196,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         "assets/character/character_sheet_idle.png",
         asset.Pivot.bottom_center,
     );
-    const player_position: rl.Vector2 = .init(render_texture_size.x / 2, render_texture_size.y - block_size.y);
+    const player_ground_offset: f32 = 15;
+    const player_position: rl.Vector2 = .init(render_texture_size.x / 2, render_texture_size.y - block_size.y - player_ground_offset);
     const player_char_renderer: render.ImageRenderer = .init(
         player_char_texture_id,
         .{
@@ -232,7 +225,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const initial_fuel: f32 = 1.0;
     const fuel_reduce_speed: f32 = 0.05;
     const fuel_per_keystroke: f32 = 0.05;
-    const max_speed_fuel_threshold: f32 = 0.5;
+    const max_speed_fuel_threshold: f32 = 0.25;
     const full_speed_move_cooldown: f32 = 0.0165; // 60fps
     const min_speed_move_cooldown: f32 = 0.16;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
@@ -278,9 +271,24 @@ pub fn main(init: std.process.Init) anyerror!void {
     defer draw_jobs.deinit(gpa);
 
     const block_z_order: isize = -1000;
-    const object_z_order: isize = 0;
-    const vehicle_z_order: isize = 0;
-    const player_char_z_order: isize = 1;
+    const background_object_z_order: isize = -1;
+    const player_char_z_order: isize = 0;
+    const vehicle_z_order: isize = 1;
+    const foreground_object_z_order: isize = 2;
+
+    try scene.setupBlocks(
+        rand,
+        block_size,
+        &asset_db.texture_db,
+        &block_texture_ids,
+        &object_texture_ids,
+        &object_weight_cumsum,
+        .{
+            .vehicle_y = vehicle.position.y,
+            .background_z_order = background_object_z_order,
+            .foreground_z_order = foreground_object_z_order,
+        },
+    );
     // End initialize game world drawing =======================
 
     // Initialize UI Drawing ==========================
@@ -323,6 +331,11 @@ pub fn main(init: std.process.Init) anyerror!void {
                 &asset_db.texture_db,
                 &object_texture_ids,
                 &object_weight_cumsum,
+                .{
+                    .vehicle_y = vehicle.position.y,
+                    .background_z_order = background_object_z_order,
+                    .foreground_z_order = foreground_object_z_order,
+                },
             );
             vehicle.prev_move_time = time_passed;
         }
@@ -336,7 +349,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         draw_jobs.clearRetainingCapacity();
         // all the blocks, all the items, and the vehicle + character
         try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 2);
-        try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db, block_z_order, object_z_order);
+        try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db, block_z_order);
         const vehicle_draw_job = try vehicle.drawJob(&asset_db.texture_db, vehicle_z_order);
         const player_char_draw_job = try player_char.frameDrawJob(&asset_db.texture_db, player_char_z_order);
         draw_jobs.appendAssumeCapacity(vehicle_draw_job);
