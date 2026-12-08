@@ -3,6 +3,7 @@ const rl = @import("raylib");
 const res = @import("resource.zig");
 const asset = @import("asset.zig");
 const render = @import("renderer.zig");
+const ui = @import("ui.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
@@ -248,6 +249,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     const object_z_order: isize = 0;
     const vehicle_z_order: isize = 0;
 
+    const fuel_bar_size: rl.Vector2 = .init(75, 8);
+
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
         // Variable update
@@ -296,6 +299,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         for (draw_jobs.items) |job| {
             render.draw(&job);
         }
+
+        ui.drawFuelBar(&vehicle.fuel, .init(render_texture_size.x / 2 - fuel_bar_size.x / 2, 10, fuel_bar_size.x, fuel_bar_size.y));
         rl.endTextureMode();
 
         // Draw
