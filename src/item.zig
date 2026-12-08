@@ -1,12 +1,109 @@
+const std = @import("std");
+const rl = @import("raylib");
+const asset = @import("asset.zig");
+const player = @import("player.zig");
+const res = @import("resource.zig");
 pub const ItemId = usize;
+
+pub const WellnessRecover = struct {
+    const Self = @This();
+    recover_amount: f32,
+
+    pub fn init(recover_amount: f32) Self {
+        return .{ .recover_amount = recover_amount };
+    }
+
+    pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
+        player_state.wellness += self.recover_amount;
+        player_state.wellness = std.math.clamp(player_state.wellness, 0.0, 1.0);
+    }
+};
+
+pub const FuelRecover = struct {
+    const Self = @This();
+    recover_amount: f32,
+
+    pub fn init(recover_amount: f32) Self {
+        return .{ .recover_amount = recover_amount };
+    }
+    pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
+        player_state.fuel += self.recover_amount;
+        player_state.fuel = std.math.clamp(player_state.fuel, 0.0, 1.0);
+    }
+};
+
+pub const ItemEffect = union(enum) {
+    const Self = @This();
+    wellness_recover: WellnessRecover,
+    fuel_recover: FuelRecover,
+
+    pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
+        return switch (self.*) {
+            inline else => |s| s.takeEffect(player_state),
+        };
+    }
+};
 
 pub const Item = struct {
     const Self = @This();
     item_id: ItemId,
+    texture_id: res.TextureId,
+    effect: ItemEffect,
+    random_weight: f32,
 
-    pub fn init(item_id: ItemId) Self {
+    pub fn init(item_id: ItemId, texture_id: res.TextureId, effect: ItemEffect, random_weight: f32) Self {
         return .{
             .item_id = item_id,
+            .texture_id = texture_id,
+            .effect = effect,
+            .random_weight = random_weight,
         };
     }
+
+    pub fn fromJson(gpa: std.mem.Allocator, source: []const u8, texture_db: *const asset.TextureDatabase) !Self {
+        const Definition = struct {
+            item_id: ItemId,
+            texture_path: []const u8,
+            effect: ItemEffect,
+            random_weight: f32,
+        };
+        const parsed = try std.json.parseFromSlice(Definition, gpa, source, .{});
+        defer parsed.deinit();
+        const definition = parsed.value;
+        if (!std.math.isFinite(definition.random_weight) or definition.random_weight < 0) {
+            return error.InvalidItemWeight;
+        }
+        const recover_amount = switch (definition.effect) {
+            inline else => |effect| effect.recover_amount,
+        };
+        if (!std.math.isFinite(recover_amount) or recover_amount < 0) {
+            return error.InvalidRecoverAmount;
+        }
+        const texture_id = texture_db.already_loaded.get(definition.texture_path) orelse return error.ItemTextureNotLoaded;
+        return .init(definition.item_id, texture_id, definition.effect, definition.random_weight);
+    }
 };
+
+pub fn loadItemsFromFolder(
+    gpa: std.mem.Allocator,
+    result: *std.ArrayList(Item),
+    texture_db: *const asset.TextureDatabase,
+    folder_path: [:0]const u8,
+) !void {
+    var paths: std.ArrayList([:0]const u8) = .empty;
+    defer asset.freeFileList(gpa, &paths);
+    try asset.getFileListFromFolder(gpa, &paths, folder_path, ".json", true);
+    if (paths.items.len == 0) return error.NoItemDefinitions;
+
+    const original_len = result.items.len;
+    errdefer result.shrinkRetainingCapacity(original_len);
+    for (paths.items) |path| {
+        const source = rl.loadFileText(path);
+        defer rl.unloadFileText(source);
+        const item_data = try Item.fromJson(gpa, source, texture_db);
+        for (result.items) |existing| {
+            if (existing.item_id == item_data.item_id) return error.DuplicateItemId;
+        }
+        try result.append(gpa, item_data);
+    }
+}

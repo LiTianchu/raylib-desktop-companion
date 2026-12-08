@@ -130,7 +130,7 @@ pub const Scene = struct {
         texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
         object_weight_cumsum: *const std.ArrayList(f32),
-        collectible_texture_ids: *const std.ArrayList(res.TextureId),
+        collectible_items: *const std.ArrayList(item.Item),
         collectible_weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) anyerror!void {
@@ -144,7 +144,7 @@ pub const Scene = struct {
             try self.spawnCollectible(
                 rand,
                 texture_db,
-                collectible_texture_ids,
+                collectible_items,
                 collectible_weight_cumsum,
                 object_depth,
             );
@@ -214,13 +214,14 @@ pub const Scene = struct {
         self: *Self,
         rand: std.Random,
         texture_db: *const asset.TextureDatabase,
-        collectible_texture_ids: *const std.ArrayList(res.TextureId),
+        collectible_items: *const std.ArrayList(item.Item),
         weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) !void {
         const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
         const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, weight_cumsum);
-        const texture_id: usize = collectible_texture_ids.items[rand_index];
+        const item_data = collectible_items.items[rand_index];
+        const texture_id = item_data.texture_id;
 
         const last_scene_block: SceneBlock = self.scene_blocks.back() orelse unreachable;
         const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x;
@@ -233,8 +234,6 @@ pub const Scene = struct {
             @floatFromInt(texture_res.texture.height),
         );
 
-        // Need to use actual item id, need to create another collection for item ids.
-        const item_data: item.Item = .init(texture_id);
         if (self.disabled_entities.len > 0) {
             const disabled_entity_index: usize = self.disabled_entities.popBack() orelse unreachable;
             var recycled_entity: *SpawnedEntity = &self.spawned_entities.items[disabled_entity_index];

@@ -7,6 +7,7 @@ const anim = @import("animation.zig");
 const ui = @import("ui.zig");
 const helper = @import("helper.zig");
 const player = @import("player.zig");
+const item = @import("item.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
@@ -40,7 +41,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
-    var player_state: player.PlayerState = .init(1.0);
+    var player_state: player.PlayerState = .init(1.0, 1.0);
     var time_passed: f32 = 0.0;
 
     rl.setConfigFlags(.{
@@ -106,16 +107,13 @@ pub fn main(init: std.process.Init) anyerror!void {
     try asset.getFileListFromFolder(gpa, &block_texture_paths, "assets/blocks", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &collectible_texture_paths, "assets/collectibles", ".png;.jpg", true);
 
-    // Texture resources borrow these paths, so destroy them before freeing the list.
     var asset_db = asset.AssetDatabase.init(asset.TextureDatabase.init(gpa));
     defer asset_db.deinit();
 
     var object_texture_ids: std.ArrayList(res.TextureId) = .empty;
     var block_texture_ids: std.ArrayList(res.TextureId) = .empty;
-    var collectible_texture_ids: std.ArrayList(res.TextureId) = .empty;
     defer object_texture_ids.deinit(gpa);
     defer block_texture_ids.deinit(gpa);
-    defer collectible_texture_ids.deinit(gpa);
 
     try asset_db.texture_db.getOrLoadTexturesByPaths(
         gpa,
@@ -131,12 +129,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         asset.Pivot.top_left,
     );
 
-    try asset_db.texture_db.getOrLoadTexturesByPaths(
-        gpa,
-        &collectible_texture_ids,
-        &collectible_texture_paths,
-        asset.Pivot.bottom_center,
-    );
+    for (collectible_texture_paths.items) |path| {
+        _ = try asset_db.texture_db.getOrLoadTextureByPath(path, asset.Pivot.bottom_center);
+    }
 
     for (object_texture_ids.items) |i| {
         std.debug.print("Object texture cached, cache id: {}\n", .{i});
@@ -146,9 +141,6 @@ pub fn main(init: std.process.Init) anyerror!void {
         std.debug.print("Block texture cached, cache id: {}\n", .{i});
     }
 
-    for (collectible_texture_ids.items) |i| {
-        std.debug.print("Collectible texture cached, cache id: {}\n", .{i});
-    }
     // End loading and caching scene textures =======================
 
     // Build Random Weights Cumsum Array =========================
@@ -169,7 +161,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var object_weight_cumsum: std.ArrayList(f32) = .empty;
     defer object_weight_cumsum.deinit(gpa);
-    try helper.buildCumsum(
+    try helper.buildTextureCumsum(
         gpa,
         &object_weight_cumsum,
         &asset_db.texture_db,
@@ -180,20 +172,20 @@ pub fn main(init: std.process.Init) anyerror!void {
     // End Build Random Weights Cumsum Array =========================
 
     // Initialize collectibles
-    var collectible_weight: std.StringHashMap(f32) = .init(gpa);
-    defer collectible_weight.deinit();
-    try collectible_weight.put("assets/collectibles/Canned-food.png", 3);
-    try collectible_weight.put("assets/collectibles/Canned-soup.png", 1);
+    var collectible_items: std.ArrayList(item.Item) = .empty;
+    defer collectible_items.deinit(gpa);
+    try item.loadItemsFromFolder(gpa, &collectible_items, &asset_db.texture_db, "assets/collectibles/data");
 
     var collectible_weight_cumsum: std.ArrayList(f32) = .empty;
     defer collectible_weight_cumsum.deinit(gpa);
-    try helper.buildCumsum(
-        gpa,
-        &collectible_weight_cumsum,
-        &asset_db.texture_db,
-        &collectible_texture_ids,
-        &collectible_weight,
-    );
+    var collectible_weight_total: f32 = 0;
+    for (collectible_items.items) |item_data| {
+        collectible_weight_total += item_data.random_weight;
+        try collectible_weight_cumsum.append(gpa, collectible_weight_total);
+    }
+    if (!std.math.isFinite(collectible_weight_total) or collectible_weight_total <= 0) {
+        return error.InvalidItemWeights;
+    }
     std.debug.print("Collectible Random Weight Cumsum Total: {}\n", .{collectible_weight_cumsum.last() orelse 0});
 
     const min_collectible_spawn_distance = 50;
@@ -242,7 +234,6 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.x / 2.0,
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
-    const initial_fuel: f32 = 1.0;
     const fuel_reduce_speed: f32 = 0.05;
     const fuel_per_keystroke: f32 = 0.05;
     const max_speed_fuel_threshold: f32 = 0.25;
@@ -297,7 +288,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         move_speed,
         next_move_time,
         vehicle_position,
-        initial_fuel,
+        &player_state.fuel,
         fuel_reduce_speed,
         max_speed_fuel_threshold,
         render.ImageRenderer.init(vehicle_texture_id, null),
@@ -379,22 +370,22 @@ pub fn main(init: std.process.Init) anyerror!void {
         const mouse_pos: rl.Vector2 = rl.getMousePosition();
 
         rl.updateMusicStream(music_track);
-        if (vehicle.fuel > 0) {
-            if (vehicle.fuel - vehicle.fuel_reduce_speed * delta_time <= 0) {
+        if (vehicle.fuel.* > 0) {
+            if (vehicle.fuel.* - vehicle.fuel_reduce_speed * delta_time <= 0) {
                 std.debug.print("\n[INFO] Fuel ran out!", .{});
             }
-            vehicle.fuel -= vehicle.fuel_reduce_speed * delta_time;
+            vehicle.fuel.* -= vehicle.fuel_reduce_speed * delta_time;
         }
 
         vehicle.computeNextMoveCooldown(min_speed_move_cooldown, full_speed_move_cooldown);
-        if (vehicle.fuel > 0 and time_passed >= vehicle.next_move_time) {
+        if (vehicle.fuel.* > 0 and time_passed >= vehicle.next_move_time) {
             try scene.move(
                 rand,
                 @round(vehicle.move_speed * delta_time),
                 &asset_db.texture_db,
                 &object_texture_ids,
                 &object_weight_cumsum,
-                &collectible_texture_ids,
+                &collectible_items,
                 &collectible_weight_cumsum,
                 .{
                     .vehicle_y = vehicle.position.y,
@@ -433,9 +424,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
 
         const alpha = ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_key_down_time);
-        const fill_color = ui.computeFuelBarColor(vehicle.fuel);
+        const fill_color = ui.computeFuelBarColor(vehicle.fuel.*);
         ui.drawFuelBar(
-            &vehicle.fuel,
+            vehicle.fuel,
             .init(render_texture_size.x / 2 - fuel_bar_size.x / 2, 10, fuel_bar_size.x, fuel_bar_size.y),
             alpha,
             fill_color,

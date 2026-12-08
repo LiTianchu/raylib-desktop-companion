@@ -10,7 +10,7 @@ pub const Vehicle = struct {
     next_move_time: f32,
     prev_move_time: f32,
     position: rl.Vector2,
-    fuel: f32,
+    fuel: *f32,
     fuel_reduce_speed: f32,
     max_speed_fuel_threshold: f32,
     renderer: render.ImageRenderer,
@@ -20,7 +20,7 @@ pub const Vehicle = struct {
         move_speed: f32,
         next_move_time: f32,
         position: rl.Vector2,
-        fuel: f32,
+        fuel: *f32, // connected to player_state
         fuel_reduce_speed: f32,
         max_speed_fuel_threshold: f32,
         renderer: render.ImageRenderer,
@@ -40,13 +40,13 @@ pub const Vehicle = struct {
     }
 
     pub fn addFuel(self: *Self, amount: f32) void {
-        self.fuel += amount;
-        self.fuel = @max(0.0, @min(1.0, self.fuel));
+        self.fuel.* += amount;
+        self.fuel.* = @max(0.0, @min(1.0, self.fuel.*));
         // std.debug.print("Fuel: {}\n", .{self.fuel});
     }
 
     pub fn computeNextMoveCooldown(self: *Self, min_cd: f32, max_cd: f32) void {
-        const x = std.math.clamp(self.fuel / self.max_speed_fuel_threshold, 0.0, 1.0);
+        const x = std.math.clamp(self.fuel.* / self.max_speed_fuel_threshold, 0.0, 1.0);
         const t = helper.easeInOutSine(x); // sine
         const added = rl.math.lerp(min_cd, max_cd, t);
         self.next_move_time = self.prev_move_time + added;

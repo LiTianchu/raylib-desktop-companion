@@ -79,7 +79,7 @@ pub fn sampleWeightedCumsum(
     return start;
 }
 
-pub fn buildCumsum(
+pub fn buildTextureCumsum(
     gpa: std.mem.Allocator,
     result: *std.ArrayList(f32),
     texture_db: *const asset.TextureDatabase,
