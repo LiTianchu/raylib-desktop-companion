@@ -1,35 +1,54 @@
 const std = @import("std");
 const render = @import("renderer.zig");
+
+pub const SpriteFrameCoord = struct {
+    x: usize,
+    y: usize,
+};
+
 pub const AnimationError = error{
     ClipTagNotFound,
     InvalidAnimationClip,
+    InvalidAnimationProgress,
 };
+
 pub const AnimatedImage = struct {
     const Self = @This();
-    default_clip: [:0]const u8,
     renderer: render.ImageRenderer,
     clips: std.StringHashMap(AnimationClipConfig),
-    current_clip: [:0]const u8,
-    current_clip_progress_sec: f32,
+    curr_clip: [:0]const u8,
+    curr_clip_progress_sec: f32,
+    curr_fr_cell_x: usize,
+    curr_fr_cell_y: usize,
     is_playing_animation: bool,
 
-    pub fn init(gpa: std.mem.Allocator, default_clip: [:0]const u8, renderer: render.ImageRenderer, is_playing_animation: bool) Self {
+    pub fn init(gpa: std.mem.Allocator, renderer: render.ImageRenderer) Self {
         if (renderer.spritesheet_config == null) {
             @panic("ImageRenderer used by AnimatedImage must have a SpritesheetConfig!");
         }
 
         return .{
-            .default_clip = default_clip,
             .clips = .init(gpa),
             .renderer = renderer,
-            .current_clip = default_clip,
-            .current_clip_progress_sec = 0,
-            .is_playing_animation = is_playing_animation,
+            .curr_clip = "",
+            .curr_fr_cell_x = 0,
+            .curr_fr_cell_y = 0,
+            .curr_clip_progress_sec = 0,
+            .is_playing_animation = false,
         };
     }
 
     pub fn deinit(self: *Self) void {
         self.clips.deinit();
+    }
+
+    pub fn startNewAnimation(self: *Self, tag: [:0]const u8) AnimationError!void {
+        const clip_ptr = self.clips.getPtr(tag) orelse return AnimationError.ClipTagNotFound;
+        self.is_playing_animation = true;
+        self.curr_clip = tag;
+        self.curr_fr_cell_x = clip_ptr.start_cell_x;
+        self.curr_fr_cell_y = clip_ptr.start_cell_y;
+        self.curr_clip_progress_sec = 0.0;
     }
 
     pub fn addClip(self: *Self, tag: [:0]const u8, clip: AnimationClipConfig) !void {
@@ -40,11 +59,12 @@ pub const AnimatedImage = struct {
         if (!self.is_playing_animation) {
             return;
         }
-        self.current_clip_progress_sec += delta_time;
-        const total_sec = try self.getClipTotalSec(self.current_clip);
-        if (self.current_clip_progress_sec >= total_sec) {
+        self.curr_clip_progress_sec += delta_time;
+        const total_sec = try self.getClipTotalSec(self.curr_clip);
+
+        if (self.curr_clip_progress_sec >= total_sec) {
             self.is_playing_animation = false;
-            std.debug.print("Animation finished, total sec: {}!\n", .{self.current_clip_progress_sec});
+            std.debug.print("Animation finished, total sec: {}!\n", .{self.curr_clip_progress_sec});
         }
     }
 
@@ -74,6 +94,37 @@ pub const AnimationClipConfig = struct {
             .end_cell_y = end_cell_y,
             .frame_per_sec = frame_per_sec,
         };
+    }
+
+    /// Frame number is 0 indexed
+    pub fn getFrameIndex(self: *const Self, cells_per_row: usize, clip_progress_sec: f32) AnimationError!usize {
+        const total_time: f32 = try self.totalSec(cells_per_row);
+        if (clip_progress_sec < 0.0) {
+            return AnimationError.InvalidAnimationProgress;
+        }
+
+        const total_frames: usize = try self.totalFrames(cells_per_row);
+        if (clip_progress_sec > total_time) {
+            return total_frames - 1; // return the last frame
+        }
+
+        const ratio = clip_progress_sec / total_time;
+        const total_frame_f: f32 = @floatFromInt(total_frames);
+
+        return @intFromFloat(@floor(ratio * total_frame_f));
+    }
+
+    pub fn getFrame(self: *const Self, cells_per_row: usize, clip_progress_sec: f32) AnimationError!SpriteFrameCoord {
+        const total_time: f32 = try self.totalSec(cells_per_row);
+        if (clip_progress_sec < 0.0) {
+            return AnimationError.InvalidAnimationProgress;
+        }
+        if (clip_progress_sec > total_time) {
+            return .init(
+                self.end_cell_x,
+                self.end_cell_y,
+            );
+        }
     }
 
     pub fn totalFrames(self: *const Self, cells_per_row: usize) AnimationError!usize {

@@ -212,9 +212,10 @@ pub fn main(init: std.process.Init) anyerror!void {
         },
     );
 
-    var player_anim_image: anim.AnimatedImage = .init(gpa, "idle", player_char_renderer, true);
+    var player_anim_image: anim.AnimatedImage = .init(gpa, player_char_renderer);
     defer player_anim_image.deinit();
     try player_anim_image.addClip("idle", .init(1, 1, 6, 1, 2));
+    player_anim_image.startNewAnimation("idle");
 
     var player_char: player.Character = .init(player_anim_image);
     // End initialize Player Character object ==============
