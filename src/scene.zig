@@ -4,6 +4,8 @@ const res = @import("resource.zig");
 const render = @import("renderer.zig");
 const asset = @import("asset.zig");
 const helper = @import("helper.zig");
+const item = @import("item.zig");
+const player = @import("player.zig");
 
 const EntityType = enum {
     decoration,
@@ -132,8 +134,13 @@ pub const Scene = struct {
         collectible_weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) anyerror!void {
+        // std.debug.print("Move amount: {}\n", .{move_amount});
         self.collectible_spawn_distance -= move_amount;
+        // std.debug.print("Remaining dist: {}\n", .{self.collectible_spawn_distance});
         if (self.collectible_spawn_distance <= 0) {
+            self.collectible_spawn_distance = self.min_collectible_spawn_distance +
+                rand.float(f32) * (self.max_collectible_spawn_distance - self.min_collectible_spawn_distance);
+            // std.debug.print("Next spawn: {}\n", .{self.collectible_spawn_distance});
             try self.spawnCollectible(
                 rand,
                 texture_db,
@@ -225,6 +232,9 @@ pub const Scene = struct {
             @floatFromInt(texture_res.texture.width),
             @floatFromInt(texture_res.texture.height),
         );
+
+        // Need to use actual item id, need to create another collection for item ids.
+        const item_data: item.Item = .init(texture_id);
         if (self.disabled_entities.len > 0) {
             const disabled_entity_index: usize = self.disabled_entities.popBack() orelse unreachable;
             var recycled_entity: *SpawnedEntity = &self.spawned_entities.items[disabled_entity_index];
@@ -235,7 +245,8 @@ pub const Scene = struct {
             recycled_entity.renderer = .init(texture_id, null);
             recycled_entity.enabled = true;
             recycled_entity.entity_type = EntityType.collectible;
-            // std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
+            recycled_entity.item_data = item_data;
+            std.debug.print("Recycled disabled entity for collectible: {}\n", .{recycled_entity.entity});
         } else {
             const spawned: SpawnedEntity = .init(
                 self.curr_entity_id,
@@ -245,9 +256,11 @@ pub const Scene = struct {
                 .init(texture_id, null),
                 EntityType.collectible,
                 true,
+                item_data,
             );
+
             try self.spawned_entities.append(self.gpa, spawned);
-            // std.debug.print("Allocated new entity: {}\n", .{self.curr_entity_id});
+            std.debug.print("Allocated new entity for collectible: {}\n", .{self.curr_entity_id});
             self.curr_entity_id += 1;
         }
     }
@@ -297,6 +310,7 @@ pub const Scene = struct {
                 recycled_entity.renderer = .init(texture_id, null);
                 recycled_entity.enabled = true;
                 recycled_entity.entity_type = EntityType.decoration;
+                recycled_entity.item_data = null;
                 // std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
             } else {
                 const spawned: SpawnedEntity = .init(
@@ -307,10 +321,31 @@ pub const Scene = struct {
                     .init(texture_id, null),
                     EntityType.decoration,
                     true,
+                    null,
                 );
                 try self.spawned_entities.append(self.gpa, spawned);
                 // std.debug.print("Allocated new entity: {}\n", .{self.curr_entity_id});
                 self.curr_entity_id += 1;
+            }
+        }
+    }
+
+    pub fn updateCollision(
+        self: *Self,
+        collider: rl.Rectangle,
+        player_state: *player.PlayerState,
+        comptime on_pickup: fn (item_data: *const item.Item, player_state: *player.PlayerState) void,
+    ) !void {
+        for (self.spawned_entities.items, 0..) |*e, i| {
+            if (!e.enabled or e.entity_type != EntityType.collectible) {
+                continue;
+            }
+
+            const other_collider: rl.Rectangle = .init(e.position.x, e.position.y, e.size.x, e.size.y);
+            if (collider.checkCollision(other_collider)) {
+                std.debug.assert(e.item_data != null);
+                on_pickup(&e.item_data.?, player_state);
+                try self.disableEntity(e, i);
             }
         }
     }
@@ -332,10 +367,14 @@ pub const Scene = struct {
             }
 
             // std.debug.print("Disabled entity {}\n", .{e.entity});
-            e.enabled = false;
-            try self.disabled_entities.pushFront(self.gpa, i);
-            errdefer e.enabled = true;
+            try self.disableEntity(e, i);
         }
+    }
+
+    fn disableEntity(self: *Self, e: *SpawnedEntity, index: usize) !void {
+        e.enabled = false;
+        try self.disabled_entities.pushFront(self.gpa, index);
+        errdefer e.enabled = true;
     }
 };
 
@@ -359,8 +398,18 @@ pub const SpawnedEntity = struct {
     renderer: render.ImageRenderer,
     entity_type: EntityType,
     enabled: bool,
+    item_data: ?item.Item,
 
-    pub fn init(entity: res.Entity, position: rl.Vector2, z_order: isize, size: rl.Vector2, renderer: render.ImageRenderer, entity_type: EntityType, enabled: bool) Self {
+    pub fn init(
+        entity: res.Entity,
+        position: rl.Vector2,
+        z_order: isize,
+        size: rl.Vector2,
+        renderer: render.ImageRenderer,
+        entity_type: EntityType,
+        enabled: bool,
+        item_data: ?item.Item,
+    ) Self {
         return .{
             .entity = entity,
             .position = position,
@@ -369,6 +418,7 @@ pub const SpawnedEntity = struct {
             .renderer = renderer,
             .entity_type = entity_type,
             .enabled = enabled,
+            .item_data = item_data,
         };
     }
 };

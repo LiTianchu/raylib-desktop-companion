@@ -40,6 +40,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
+    var player_state: player.PlayerState = .init(1.0);
     var time_passed: f32 = 0.0;
 
     rl.setConfigFlags(.{
@@ -195,11 +196,11 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     std.debug.print("Collectible Random Weight Cumsum Total: {}\n", .{collectible_weight_cumsum.last() orelse 0});
 
-    const min_collectible_spawn_distance = 10;
-    const max_collectible_spawn_distance = 15;
-    const initial_collectible_spawn_distance = rand.float(f32) *
-        (min_collectible_spawn_distance +
-            (max_collectible_spawn_distance - min_collectible_spawn_distance));
+    const min_collectible_spawn_distance = 50;
+    const max_collectible_spawn_distance = 100;
+    const initial_collectible_spawn_distance =
+        min_collectible_spawn_distance +
+        rand.float(f32) * (max_collectible_spawn_distance - min_collectible_spawn_distance);
     // End initialize collectibles
 
     // Initialize scene ============================
@@ -232,30 +233,8 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     // End initialize scene =======================
 
-    // Initialize Player Character object
-    const player_char_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
-        "assets/character/character_sheet_idle.png",
-        asset.Pivot.bottom_center,
-    );
-    const player_ground_offset: f32 = 15;
-    const player_position: rl.Vector2 = .init(render_texture_size.x / 2, render_texture_size.y - block_size.y - player_ground_offset);
-    const player_char_renderer: render.ImageRenderer = .init(
-        player_char_texture_id,
-        .{
-            .rows = 1,
-            .cols = 6,
-        },
-    );
-
-    var player_anim_image: anim.AnimatedImage = .init(gpa, player_char_renderer);
-    defer player_anim_image.deinit();
-    try player_anim_image.addClip("idle", .init(0, 0, 5, 0, 6, true));
-    try player_anim_image.startNewAnimation("idle");
-
-    var player_char: player.Character = .init(player_anim_image, player_position);
-    // End initialize Player Character object ==============
-
-    // Initialize Vehicle object =========================
+    // Vehicle Object and Player Object data ===================
+    // Vehicle Object data
     const move_speed: f32 = 60;
     const next_move_time: f32 = 0.0;
     const vehicle_y_offset: f32 = 2.5;
@@ -273,6 +252,47 @@ pub fn main(init: std.process.Init) anyerror!void {
         "assets/vehicle/car.png",
         asset.Pivot.bottom_center,
     );
+    const vehicle_texture_res: *asset.TextureResource = try asset_db.texture_db.getTextureById(vehicle_texture_id);
+    const vehicle_size: rl.Vector2 = .init(
+        @floatFromInt(vehicle_texture_res.texture.width),
+        @floatFromInt(vehicle_texture_res.texture.height),
+    );
+
+    // Player Object data
+    const player_char_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
+        "assets/character/character_sheet_idle.png",
+        asset.Pivot.bottom_center,
+    );
+    const player_ground_offset: f32 = 15;
+    const player_position: rl.Vector2 = .init(
+        render_texture_size.x / 2,
+        render_texture_size.y - block_size.y - player_ground_offset,
+    );
+    const player_collider: rl.Rectangle = .init(
+        vehicle_position.x,
+        vehicle_position.y,
+        vehicle_size.x / 2,
+        vehicle_size.y / 2,
+    );
+    const player_char_renderer: render.ImageRenderer = .init(
+        player_char_texture_id,
+        .{
+            .rows = 1,
+            .cols = 6,
+        },
+    );
+    // End Vehicle Object and Player Object data ====================
+
+    // Initialize Player Character object
+    var player_anim_image: anim.AnimatedImage = .init(gpa, player_char_renderer);
+    defer player_anim_image.deinit();
+    try player_anim_image.addClip("idle", .init(0, 0, 5, 0, 6, true));
+    try player_anim_image.startNewAnimation("idle");
+
+    var player_char: player.Character = .init(player_anim_image, player_position, player_collider);
+    // End initialize Player Character object ==============
+
+    // Initialize Vehicle object =========================
     var vehicle: Vehicle = .init(
         move_speed,
         next_move_time,
@@ -388,6 +408,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         // End variable update ======================
 
         // Per-frame preparation for drawing ======================
+        // Collision update
+        try scene.updateCollision(player_char.collider, &player_state, player.handlePickup);
         // Animation update
         try player_char.updateAnimation(delta_time);
 

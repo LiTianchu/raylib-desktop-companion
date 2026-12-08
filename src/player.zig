@@ -1,15 +1,22 @@
+const std = @import("std");
 const anim = @import("animation.zig");
 const render = @import("renderer.zig");
 const rl = @import("raylib");
 const asset = @import("asset.zig");
+const item = @import("item.zig");
 
 pub const Character = struct {
     const Self = @This();
     anim_image: anim.AnimatedImage,
     position: rl.Vector2,
+    collider: rl.Rectangle,
 
-    pub fn init(anim_image: anim.AnimatedImage, position: rl.Vector2) Self {
-        return .{ .anim_image = anim_image, .position = position };
+    pub fn init(anim_image: anim.AnimatedImage, position: rl.Vector2, collider: rl.Rectangle) Self {
+        return .{
+            .anim_image = anim_image,
+            .position = position,
+            .collider = collider,
+        };
     }
     pub fn updateAnimation(self: *Self, delta_time: f32) !void {
         try self.anim_image.update(delta_time);
@@ -19,3 +26,18 @@ pub const Character = struct {
         return try self.anim_image.frameDrawJob(texture_db, self.position, z_order);
     }
 };
+
+pub const PlayerState = struct {
+    const Self = @This();
+    wellness: f32,
+
+    pub fn init(wellness: f32) Self {
+        return .{
+            .wellness = wellness,
+        };
+    }
+};
+
+pub fn handlePickup(item_data: *const item.Item, player_state: *PlayerState) void {
+    std.debug.print("Item {} picked up, current wellness: {}\n", .{ item_data.item_id, player_state.wellness });
+}
