@@ -176,7 +176,7 @@ pub const AnimationClipConfig = struct {
         }
 
         const total_frames: usize = try self.totalFrames(cells_per_row);
-        if (clip_progress_sec > total_time) {
+        if (clip_progress_sec >= total_time) {
             return total_frames - 1; // return the last frame
         }
 
@@ -187,7 +187,12 @@ pub const AnimationClipConfig = struct {
     }
 
     pub fn getFrame(self: *const Self, cells_per_row: usize, clip_progress_sec: f32) AnimationError!SpriteFrameCoord {
-        const fr_index: usize = try self.getFrameIndex(cells_per_row, clip_progress_sec);
+        const fr_index: usize = std.math.clamp(
+            try self.getFrameIndex(cells_per_row, clip_progress_sec),
+            0,
+            (try self.totalFrames(cells_per_row)) - 1,
+        );
+
         const x: usize = fr_index % cells_per_row;
         const y: usize = @divTrunc(fr_index, cells_per_row) + self.start_cell_y;
         return .{ .x = x, .y = y };
@@ -200,10 +205,10 @@ pub const AnimationClipConfig = struct {
         const x = self.end_cell_x - self.start_cell_x + 1;
         const y = self.end_cell_y - self.start_cell_y + 1;
 
-        if (self.end_cell_x == cells_per_row) {
+        if ((self.end_cell_x + 1) == cells_per_row) {
             return x * y;
         } else {
-            return x * y - (cells_per_row - self.end_cell_x);
+            return x * y - (cells_per_row - (self.end_cell_x + 1));
         }
     }
 
