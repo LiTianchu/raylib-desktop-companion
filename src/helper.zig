@@ -1,5 +1,7 @@
 const std = @import("std");
 const rl = @import("raylib");
+const res = @import("resource.zig");
+const asset = @import("asset.zig");
 const GeneralError = error{
     NotFound,
     OutOfRange,
@@ -75,4 +77,22 @@ pub fn sampleWeightedCumsum(
         }
     }
     return start;
+}
+
+pub fn buildCumsum(
+    gpa: std.mem.Allocator,
+    result: *std.ArrayList(f32),
+    texture_db: *const asset.TextureDatabase,
+    texture_ids: *const std.ArrayList(res.TextureId),
+    weights: *const std.StringHashMap(f32),
+) !void {
+    for (texture_ids.items, 0..) |id, i| {
+        const texture_res: *asset.TextureResource = texture_db.map.getPtr(id) orelse unreachable;
+        const weight = weights.get(texture_res.path) orelse unreachable;
+        if (i > 0) {
+            try result.append(gpa, result.items[i - 1] + weight);
+        } else {
+            try result.append(gpa, weight);
+        }
+    }
 }

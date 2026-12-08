@@ -5,6 +5,7 @@ const asset = @import("asset.zig");
 const render = @import("renderer.zig");
 const anim = @import("animation.zig");
 const ui = @import("ui.zig");
+const helper = @import("helper.zig");
 const player = @import("player.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
@@ -94,10 +95,15 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Loading and caching scene textures =======================
     var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var block_texture_paths: std.ArrayList([:0]const u8) = .empty;
+    var collectible_texture_paths: std.ArrayList([:0]const u8) = .empty;
+
     defer asset.freeFileList(gpa, &object_texture_paths);
     defer asset.freeFileList(gpa, &block_texture_paths);
+    defer asset.freeFileList(gpa, &collectible_texture_paths);
+
     try asset.getFileListFromFolder(gpa, &object_texture_paths, "assets/objects", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &block_texture_paths, "assets/blocks", ".png;.jpg", true);
+    try asset.getFileListFromFolder(gpa, &collectible_texture_paths, "assets/collectibles", ".png;.jpg", true);
 
     // Texture resources borrow these paths, so destroy them before freeing the list.
     var asset_db = asset.AssetDatabase.init(asset.TextureDatabase.init(gpa));
@@ -105,8 +111,10 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var object_texture_ids: std.ArrayList(res.TextureId) = .empty;
     var block_texture_ids: std.ArrayList(res.TextureId) = .empty;
+    var collectible_texture_ids: std.ArrayList(res.TextureId) = .empty;
     defer object_texture_ids.deinit(gpa);
     defer block_texture_ids.deinit(gpa);
+    defer collectible_texture_ids.deinit(gpa);
 
     try asset_db.texture_db.getOrLoadTexturesByPaths(
         gpa,
@@ -122,12 +130,23 @@ pub fn main(init: std.process.Init) anyerror!void {
         asset.Pivot.top_left,
     );
 
+    try asset_db.texture_db.getOrLoadTexturesByPaths(
+        gpa,
+        &collectible_texture_ids,
+        &collectible_texture_paths,
+        asset.Pivot.bottom_center,
+    );
+
     for (object_texture_ids.items) |i| {
         std.debug.print("Object texture cached, cache id: {}\n", .{i});
     }
 
     for (block_texture_ids.items) |i| {
         std.debug.print("Block texture cached, cache id: {}\n", .{i});
+    }
+
+    for (collectible_texture_ids.items) |i| {
+        std.debug.print("Collectible texture cached, cache id: {}\n", .{i});
     }
     // End loading and caching scene textures =======================
 
@@ -149,20 +168,39 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var object_weight_cumsum: std.ArrayList(f32) = .empty;
     defer object_weight_cumsum.deinit(gpa);
-    std.debug.print("Object Random Weight Cumsum: ", .{});
-    for (object_texture_ids.items, 0..) |id, i| {
-        const texture_res: *asset.TextureResource = asset_db.texture_db.map.getPtr(id) orelse unreachable;
-        const weight = object_weight.get(texture_res.path) orelse unreachable;
-        if (i > 0) {
-            try object_weight_cumsum.append(gpa, object_weight_cumsum.items[i - 1] + weight);
-        } else {
-            try object_weight_cumsum.append(gpa, weight);
-        }
-
-        std.debug.print("{} ", .{object_weight_cumsum.items[i]});
-    }
-    std.debug.print("| Total: {}\n", .{object_weight_cumsum.last() orelse 0});
+    try helper.buildCumsum(
+        gpa,
+        &object_weight_cumsum,
+        &asset_db.texture_db,
+        &object_texture_ids,
+        &object_weight,
+    );
+    std.debug.print("Object Random Weight Cumsum Total: {}\n", .{object_weight_cumsum.last() orelse 0});
     // End Build Random Weights Cumsum Array =========================
+
+    // Initialize collectibles
+    var collectible_weight: std.StringHashMap(f32) = .init(gpa);
+    defer collectible_weight.deinit();
+    try collectible_weight.put("assets/collectibles/Canned-food.png", 3);
+    try collectible_weight.put("assets/collectibles/Canned-soup.png", 1);
+
+    var collectible_weight_cumsum: std.ArrayList(f32) = .empty;
+    defer collectible_weight_cumsum.deinit(gpa);
+    try helper.buildCumsum(
+        gpa,
+        &collectible_weight_cumsum,
+        &asset_db.texture_db,
+        &collectible_texture_ids,
+        &collectible_weight,
+    );
+    std.debug.print("Collectible Random Weight Cumsum Total: {}\n", .{collectible_weight_cumsum.last() orelse 0});
+
+    const min_collectible_spawn_distance = 10;
+    const max_collectible_spawn_distance = 15;
+    const initial_collectible_spawn_distance = rand.float(f32) *
+        (min_collectible_spawn_distance +
+            (max_collectible_spawn_distance - min_collectible_spawn_distance));
+    // End initialize collectibles
 
     // Initialize scene ============================
     const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
@@ -184,6 +222,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         0.0,
         min_entity_count_per_block,
         max_entity_count_per_block,
+        initial_collectible_spawn_distance,
+        min_collectible_spawn_distance,
+        max_collectible_spawn_distance,
         stratifies_cells_x,
         stratifies_cells_y,
     );
@@ -275,6 +316,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const player_char_z_order: isize = 0;
     const vehicle_z_order: isize = 1;
     const foreground_object_z_order: isize = 2;
+    const collectible_z_order: isize = 3;
 
     try scene.setupBlocks(
         rand,
@@ -287,6 +329,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             .vehicle_y = vehicle.position.y,
             .background_z_order = background_object_z_order,
             .foreground_z_order = foreground_object_z_order,
+            .collectible_z_order = collectible_z_order,
         },
     );
     // End initialize game world drawing =======================
@@ -331,10 +374,13 @@ pub fn main(init: std.process.Init) anyerror!void {
                 &asset_db.texture_db,
                 &object_texture_ids,
                 &object_weight_cumsum,
+                &collectible_texture_ids,
+                &collectible_weight_cumsum,
                 .{
                     .vehicle_y = vehicle.position.y,
                     .background_z_order = background_object_z_order,
                     .foreground_z_order = foreground_object_z_order,
+                    .collectible_z_order = collectible_z_order,
                 },
             );
             vehicle.prev_move_time = time_passed;

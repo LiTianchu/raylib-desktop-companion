@@ -20,6 +20,7 @@ pub const ObjectDepth = struct {
     vehicle_y: f32,
     background_z_order: isize,
     foreground_z_order: isize,
+    collectible_z_order: isize,
 };
 
 pub const Scene = struct {
@@ -36,6 +37,9 @@ pub const Scene = struct {
     stratified_cells_y: usize,
     spawned_entities: std.ArrayList(SpawnedEntity),
     disabled_entities: std.Deque(usize),
+    collectible_spawn_distance: f32,
+    min_collectible_spawn_distance: f32,
+    max_collectible_spawn_distance: f32,
     curr_entity_id: usize,
 
     pub fn init(
@@ -46,6 +50,9 @@ pub const Scene = struct {
         parallax_ratio: f32,
         min_entity_count_per_block: usize,
         max_entity_count_per_block: usize,
+        collectible_spawn_distance: f32,
+        min_collectible_spawn_distance: f32,
+        max_collectible_spawn_distance: f32,
         stratified_cells_x: usize,
         stratified_cells_y: usize,
     ) Self {
@@ -62,6 +69,9 @@ pub const Scene = struct {
             .scene_blocks = .empty,
             .spawned_entities = .empty,
             .disabled_entities = .empty,
+            .collectible_spawn_distance = collectible_spawn_distance,
+            .min_collectible_spawn_distance = min_collectible_spawn_distance,
+            .max_collectible_spawn_distance = max_collectible_spawn_distance,
             .curr_entity_id = 0,
         };
     }
@@ -97,7 +107,7 @@ pub const Scene = struct {
 
             try self.scene_blocks.pushBack(self.gpa, new_block);
 
-            try self.spawn(
+            try self.spawnDecorations(
                 rand,
                 new_block.position,
                 rl.Vector2.init(new_block.size.x, 3),
@@ -117,9 +127,22 @@ pub const Scene = struct {
         move_amount: f32,
         texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
-        weight_cumsum: *const std.ArrayList(f32),
+        object_weight_cumsum: *const std.ArrayList(f32),
+        collectible_texture_ids: *const std.ArrayList(res.TextureId),
+        collectible_weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) anyerror!void {
+        self.collectible_spawn_distance -= move_amount;
+        if (self.collectible_spawn_distance <= 0) {
+            try self.spawnCollectible(
+                rand,
+                texture_db,
+                collectible_texture_ids,
+                collectible_weight_cumsum,
+                object_depth,
+            );
+        }
+
         for (0..self.scene_blocks.len) |i| {
             var blk: *SceneBlock = self.scene_blocks.atPtr(i);
             blk.position.x -= move_amount;
@@ -131,7 +154,7 @@ pub const Scene = struct {
 
         const front: SceneBlock = self.scene_blocks.front() orelse return SceneError.BlockNotFound;
         if (front.position.x + front.size.x < 0) {
-            try self.pave(rand, texture_db, object_texture_ids, weight_cumsum, object_depth);
+            try self.pave(rand, texture_db, object_texture_ids, object_weight_cumsum, object_depth);
         }
         try self.disableOffscreenEntities();
     }
@@ -169,7 +192,7 @@ pub const Scene = struct {
 
         unloaded_front.position.x = back.position.x + back.size.x;
         try self.scene_blocks.pushBack(self.gpa, unloaded_front);
-        try self.spawn(
+        try self.spawnDecorations(
             rand,
             unloaded_front.position,
             rl.Vector2.init(unloaded_front.size.x, 3),
@@ -180,7 +203,56 @@ pub const Scene = struct {
         );
     }
 
-    fn spawn(
+    fn spawnCollectible(
+        self: *Self,
+        rand: std.Random,
+        texture_db: *const asset.TextureDatabase,
+        collectible_texture_ids: *const std.ArrayList(res.TextureId),
+        weight_cumsum: *const std.ArrayList(f32),
+        object_depth: ObjectDepth,
+    ) !void {
+        const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
+        const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, weight_cumsum);
+        const texture_id: usize = collectible_texture_ids.items[rand_index];
+
+        const last_scene_block: SceneBlock = self.scene_blocks.back() orelse unreachable;
+        const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x;
+        const spawn_position_y: f32 = self.horizon_y;
+        const spawn_position: rl.Vector2 = .init(spawn_position_x, spawn_position_y);
+
+        const texture_res = texture_db.map.get(texture_id) orelse unreachable;
+        const texture_size: rl.Vector2 = .init(
+            @floatFromInt(texture_res.texture.width),
+            @floatFromInt(texture_res.texture.height),
+        );
+        if (self.disabled_entities.len > 0) {
+            const disabled_entity_index: usize = self.disabled_entities.popBack() orelse unreachable;
+            var recycled_entity: *SpawnedEntity = &self.spawned_entities.items[disabled_entity_index];
+            // reactivate the entity
+            recycled_entity.position = spawn_position;
+            recycled_entity.z_order = object_depth.collectible_z_order;
+            recycled_entity.size = texture_size;
+            recycled_entity.renderer = .init(texture_id, null);
+            recycled_entity.enabled = true;
+            recycled_entity.entity_type = EntityType.collectible;
+            // std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
+        } else {
+            const spawned: SpawnedEntity = .init(
+                self.curr_entity_id,
+                spawn_position,
+                object_depth.collectible_z_order,
+                texture_size,
+                .init(texture_id, null),
+                EntityType.collectible,
+                true,
+            );
+            try self.spawned_entities.append(self.gpa, spawned);
+            // std.debug.print("Allocated new entity: {}\n", .{self.curr_entity_id});
+            self.curr_entity_id += 1;
+        }
+    }
+
+    fn spawnDecorations(
         self: *Self,
         rand: std.Random,
         position: rl.Vector2,
@@ -224,6 +296,7 @@ pub const Scene = struct {
                 recycled_entity.size = texture_size;
                 recycled_entity.renderer = .init(texture_id, null);
                 recycled_entity.enabled = true;
+                recycled_entity.entity_type = EntityType.decoration;
                 // std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
             } else {
                 const spawned: SpawnedEntity = .init(
@@ -246,6 +319,7 @@ pub const Scene = struct {
         for (self.spawned_entities.items, 0..) |*e, i| {
             // skip if it is already disabled or it is still visible on screen
             const sample_block: SceneBlock = self.scene_blocks.front() orelse unreachable;
+
             if (!e.enabled or
                 helper.checkRectOverlap(
                     .init(-e.size.x / 2.0, 0),
