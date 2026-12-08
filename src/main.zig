@@ -48,8 +48,9 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     rl.initWindow(800, 450, "Desktop Companion");
 
+    rl.setTargetFPS(60); // Set our game to run at 60 frames-per-second
     defer rl.closeWindow(); // Close window and OpenGL context
-    // ==========================
+    // End initialize global resources ==========================
 
     // Compute display size ======================
     const monitor = rl.getCurrentMonitor();
@@ -68,7 +69,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     rl.setWindowPosition(@intFromFloat(monitor_pos.x), @intFromFloat(monitor_pos.y));
     rl.setWindowSize(screen_width, screen_height);
-    // ======================
+    // End compute display size ======================
 
     // Loading and enabling music tracks ============================
     rl.initAudioDevice();
@@ -82,9 +83,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     const volume: f32 = 0.8; // Default audio volume [0.0f..1.0f]
     rl.setMusicVolume(music_track, volume);
-    // =======================
-
-    rl.setTargetFPS(60); // Set our game to run at 60 frames-per-second
+    // End Loading and enabling music tracks =======================
 
     std.debug.print("Begin game loop...", .{});
     var was_key_down = false;
@@ -128,7 +127,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     for (block_texture_ids.items) |i| {
         std.debug.print("Block texture cached, cache id: {}\n", .{i});
     }
-    // =======================
+    // End loading and caching scene textures =======================
 
     // Build Random Weights Cumsum Array =========================
     var object_weight: std.StringHashMap(f32) = .init(gpa);
@@ -161,7 +160,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         std.debug.print("{} ", .{object_weight_cumsum.items[i]});
     }
     std.debug.print("| Total: {}\n", .{object_weight_cumsum.last() orelse 0});
-    // =========================
+    // End Build Random Weights Cumsum Array =========================
 
     // Initialize scene ============================
     const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
@@ -196,7 +195,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         &object_texture_ids,
         &object_weight_cumsum,
     );
-    // =======================
+    // End initialize scene =======================
 
     // Initialize Vehicle object =========================
     const move_speed: f32 = 60;
@@ -225,7 +224,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         max_speed_fuel_threshold,
         render.ImageRenderer.init(vehicle_texture_id),
     );
-    // =======================
+    // End initialize vehicle object =======================
 
     // Initialize game world drawing =======================
     const render_texture = try rl.loadRenderTexture(
@@ -256,7 +255,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const block_z_order: isize = -1000;
     const object_z_order: isize = 0;
     const vehicle_z_order: isize = 0;
-    // =======================
+    // End initialize game world drawing =======================
 
     // Initialize UI Drawing ==========================
     const fuel_bar_size: rl.Vector2 = .init(75, 8);
@@ -266,7 +265,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fade_out_start_sec = 5.0,
         .fade_out_end_sec = 8.0,
     };
-    // =======================
+    // End initialize UI drawing =======================
 
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
