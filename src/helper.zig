@@ -7,6 +7,19 @@ const GeneralError = error{
     InvalidCollection,
 };
 
+pub fn easeInOutSine(x: f32) f32 {
+    return -(@cos(std.math.pi * x) - 1.0) / 2.0;
+}
+
+pub fn easeInOutSmoothstep(x: f32) f32 {
+    return x * x * (3.0 - 2.0 * x); // smoothstep
+}
+
+pub fn progress(t: f32, start: f32, end: f32) f32 {
+    if (end <= start) return if (t >= start) 1.0 else 0.0;
+    return std.math.clamp((t - start) / (end - start), 0.0, 1.0);
+}
+
 pub fn roundVector2(vec: rl.Vector2) rl.Vector2 {
     return rl.Vector2.init(@round(vec.x), @round(vec.y));
 }

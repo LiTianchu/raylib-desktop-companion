@@ -88,6 +88,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     std.debug.print("Begin game loop...", .{});
     var was_key_down = false;
+    var prev_key_down_time: f32 = 0.0;
 
     // scene
     var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
@@ -203,7 +204,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
     const initial_fuel: f32 = 1.0;
-    const fuel_reduce_speed: f32 = 0.03;
+    const fuel_reduce_speed: f32 = 0.05;
     const fuel_per_keystroke: f32 = 0.05;
     const max_speed_fuel_threshold: f32 = 0.5;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
@@ -250,6 +251,12 @@ pub fn main(init: std.process.Init) anyerror!void {
     const vehicle_z_order: isize = 0;
 
     const fuel_bar_size: rl.Vector2 = .init(75, 8);
+    const fuel_bar_fade_config: ui.UiFadeConfig = .{
+        .fade_in_start_sec = 0.0,
+        .fade_in_end_sec = 0.0,
+        .fade_out_start_sec = 5.0,
+        .fade_out_end_sec = 8.0,
+    };
 
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
@@ -259,6 +266,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         const key_down: bool = anyKeyDown();
         if (key_down and !was_key_down) {
             vehicle.addFuel(fuel_per_keystroke);
+            prev_key_down_time = time_passed;
         }
         was_key_down = key_down;
 
@@ -300,7 +308,14 @@ pub fn main(init: std.process.Init) anyerror!void {
             render.draw(&job);
         }
 
-        ui.drawFuelBar(&vehicle.fuel, .init(render_texture_size.x / 2 - fuel_bar_size.x / 2, 10, fuel_bar_size.x, fuel_bar_size.y));
+        const alpha = ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_key_down_time);
+        const fill_color = ui.computeFuelBarColor(vehicle.fuel);
+        ui.drawFuelBar(
+            &vehicle.fuel,
+            .init(render_texture_size.x / 2 - fuel_bar_size.x / 2, 10, fuel_bar_size.x, fuel_bar_size.y),
+            alpha,
+            fill_color,
+        );
         rl.endTextureMode();
 
         // Draw

@@ -2,6 +2,7 @@ const std = @import("std");
 const render = @import("renderer.zig");
 const rl = @import("raylib");
 const asset = @import("asset.zig");
+const helper = @import("helper.zig");
 pub const Vehicle = struct {
     const Self = @This();
     move_speed: f32,
@@ -42,8 +43,7 @@ pub const Vehicle = struct {
 
     pub fn computeNextMoveCooldown(self: *Self, min_cd: f32, max_cd: f32) void {
         const x = std.math.clamp(self.fuel / self.max_speed_fuel_threshold, 0.0, 1.0);
-        const t = -(@cos(std.math.pi * x) - 1.0) / 2.0; // sine
-        // const t = x * x * (3.0 - 2.0 * x); // smoothstep
+        const t = helper.easeInOutSine(x); // sine
         const added = rl.math.lerp(min_cd, max_cd, t);
         self.next_move_time = self.prev_move_time + added;
     }
