@@ -63,15 +63,19 @@ pub fn draw(draw_job: *const DrawJob) void {
                 const pos = rl.Vector2.init(@round(draw_job.draw_position.x - h_w), @round(draw_job.draw_position.y - t_h));
                 rl.drawTextureV(texture_res.texture, pos, .white);
             } else {
-                rl.drawTexturePro(
-                    texture_res.texture,
-                    draw_job.rect.?,
+                // std.debug.print("draw job rect: {any}\n", .{draw_job.rect.?});
+                const draw_dest: rl.Rectangle =
                     .{
                         .x = draw_job.draw_position.x,
                         .y = draw_job.draw_position.y,
                         .width = draw_job.rect.?.width,
                         .height = draw_job.rect.?.height,
-                    },
+                    };
+                // std.debug.print("draw dest rect: {any}\n", .{draw_dest});
+                rl.drawTexturePro(
+                    texture_res.texture,
+                    draw_job.rect.?,
+                    draw_dest,
                     .{ .x = draw_job.rect.?.width / 2.0, .y = draw_job.rect.?.height },
                     0,
                     .white,

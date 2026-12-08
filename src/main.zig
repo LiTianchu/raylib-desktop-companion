@@ -215,7 +215,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var player_anim_image: anim.AnimatedImage = .init(gpa, player_char_renderer);
     defer player_anim_image.deinit();
-    try player_anim_image.addClip("idle", .init(1, 1, 6, 1, 2, true));
+    try player_anim_image.addClip("idle", .init(1, 1, 6, 1, 6, true));
     try player_anim_image.startNewAnimation("idle");
 
     var player_char: player.Character = .init(player_anim_image, player_position);
@@ -328,7 +328,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
         // End variable update ======================
 
-        // Per frame preparation for drawing ======================
+        // Per-frame preparation for drawing ======================
         // Animation update
         try player_char.updateAnimation(delta_time);
 
@@ -342,7 +342,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         draw_jobs.appendAssumeCapacity(vehicle_draw_job);
         draw_jobs.appendAssumeCapacity(player_char_draw_job);
         render.sortDrawJobs(&draw_jobs);
-        // ======================
+        // End per-frame preparation for drawing ======================
 
         // Render to Render Texture ================
         rl.beginTextureMode(render_texture);
@@ -360,9 +360,9 @@ pub fn main(init: std.process.Init) anyerror!void {
             fill_color,
         );
         rl.endTextureMode();
-        // =======================
+        // End render to Render Texture =======================
 
-        // Actual Draw ===============
+        // Actual draw ===============
         rl.beginDrawing();
         defer rl.endDrawing();
         rl.clearBackground(.blank);
@@ -395,6 +395,6 @@ pub fn main(init: std.process.Init) anyerror!void {
         // rl.drawText(mouse_pos_text, 30, screen_height - 40, 32, .sky_blue);
         // rl.drawText(key_down_text, screen_width - 200, screen_height - 40, 32, .sky_blue);
         // rl.drawFPS(@divTrunc(screen_width, 2) - 30, 32);
-        // End Actual Draw ==================
+        // End actual draw ==================
     }
 }
