@@ -4,6 +4,12 @@ const res = @import("resource.zig");
 const render = @import("renderer.zig");
 const asset = @import("asset.zig");
 const helper = @import("helper.zig");
+
+const EntityType = enum {
+    decoration,
+    collectible,
+};
+
 const SceneError = error{
     ResourceNotInitialized,
     BlockNotFound,
@@ -208,6 +214,7 @@ pub const Scene = struct {
                     pos_in_scene,
                     texture_size,
                     .init(texture_id),
+                    EntityType.decoration,
                     true,
                 );
                 try self.spawned_entities.append(self.gpa, spawned);
@@ -257,14 +264,16 @@ pub const SpawnedEntity = struct {
     position: rl.Vector2,
     size: rl.Vector2,
     renderer: render.ImageRenderer,
+    entity_type: EntityType,
     enabled: bool,
 
-    pub fn init(entity: res.Entity, position: rl.Vector2, size: rl.Vector2, renderer: render.ImageRenderer, enabled: bool) Self {
+    pub fn init(entity: res.Entity, position: rl.Vector2, size: rl.Vector2, renderer: render.ImageRenderer, entity_type: EntityType, enabled: bool) Self {
         return .{
             .entity = entity,
             .position = position,
             .size = size,
             .renderer = renderer,
+            .entity_type = entity_type,
             .enabled = enabled,
         };
     }

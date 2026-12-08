@@ -32,15 +32,12 @@ fn anyKeyDown() bool {
 }
 
 pub fn main(init: std.process.Init) anyerror!void {
-    // Initialization
-    //--------------------------------------------------------------------------------------
+    // Initialize global resources ===================
     const gpa = init.gpa;
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
     var time_passed: f32 = 0.0;
-    const full_speed_move_cooldown: f32 = 0.0165; // 60fps
-    const min_speed_move_cooldown: f32 = 0.16;
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -52,7 +49,9 @@ pub fn main(init: std.process.Init) anyerror!void {
     rl.initWindow(800, 450, "Desktop Companion");
 
     defer rl.closeWindow(); // Close window and OpenGL context
+    // ==========================
 
+    // Compute display size ======================
     const monitor = rl.getCurrentMonitor();
     const monitor_pos = rl.getMonitorPosition(monitor);
     const screen_width = rl.getMonitorWidth(monitor);
@@ -69,8 +68,9 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     rl.setWindowPosition(@intFromFloat(monitor_pos.x), @intFromFloat(monitor_pos.y));
     rl.setWindowSize(screen_width, screen_height);
+    // ======================
 
-    // music tracks
+    // Loading and enabling music tracks ============================
     rl.initAudioDevice();
     defer rl.closeAudioDevice();
     const music_track: rl.Music = try rl.loadMusicStream("assets/music/Warm_Light,_with_You_2_Noru.mp3");
@@ -82,15 +82,15 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     const volume: f32 = 0.8; // Default audio volume [0.0f..1.0f]
     rl.setMusicVolume(music_track, volume);
+    // =======================
 
     rl.setTargetFPS(60); // Set our game to run at 60 frames-per-second
-    //--------------------------------------------------------------------------------------
 
     std.debug.print("Begin game loop...", .{});
     var was_key_down = false;
     var prev_key_down_time: f32 = 0.0;
 
-    // scene
+    // Loading and caching scene textures =======================
     var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var block_texture_paths: std.ArrayList([:0]const u8) = .empty;
     defer asset.freeFileList(gpa, &object_texture_paths);
@@ -128,6 +128,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     for (block_texture_ids.items) |i| {
         std.debug.print("Block texture cached, cache id: {}\n", .{i});
     }
+    // =======================
 
     // Build Random Weights Cumsum Array =========================
     var object_weight: std.StringHashMap(f32) = .init(gpa);
@@ -162,6 +163,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     std.debug.print("| Total: {}\n", .{object_weight_cumsum.last() orelse 0});
     // =========================
 
+    // Initialize scene ============================
     const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
     const block_size: rl.Vector2 = rl.Vector2.init(
         @floatFromInt(sample_block.texture.width),
@@ -194,8 +196,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         &object_texture_ids,
         &object_weight_cumsum,
     );
+    // =======================
 
-    // vehicle object
+    // Initialize Vehicle object =========================
     const move_speed: f32 = 60;
     const next_move_time: f32 = 0.0;
     const vehicle_y_offset: f32 = 2.5;
@@ -207,6 +210,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     const fuel_reduce_speed: f32 = 0.05;
     const fuel_per_keystroke: f32 = 0.05;
     const max_speed_fuel_threshold: f32 = 0.5;
+    const full_speed_move_cooldown: f32 = 0.0165; // 60fps
+    const min_speed_move_cooldown: f32 = 0.16;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
         "assets/character/car.png",
         asset.Pivot.bottom_center,
@@ -220,7 +225,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         max_speed_fuel_threshold,
         render.ImageRenderer.init(vehicle_texture_id),
     );
+    // =======================
 
+    // Initialize game world drawing =======================
     const render_texture = try rl.loadRenderTexture(
         @intFromFloat(render_texture_size.x),
         @intFromFloat(render_texture_size.y),
@@ -249,7 +256,9 @@ pub fn main(init: std.process.Init) anyerror!void {
     const block_z_order: isize = -1000;
     const object_z_order: isize = 0;
     const vehicle_z_order: isize = 0;
+    // =======================
 
+    // Initialize UI Drawing ==========================
     const fuel_bar_size: rl.Vector2 = .init(75, 8);
     const fuel_bar_fade_config: ui.UiFadeConfig = .{
         .fade_in_start_sec = 0.0,
@@ -257,10 +266,11 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fade_out_start_sec = 5.0,
         .fade_out_end_sec = 8.0,
     };
+    // =======================
 
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
-        // Variable update
+        // Variable update =================
         const delta_time = rl.getFrameTime();
         time_passed += delta_time;
         const key_down: bool = anyKeyDown();
@@ -291,8 +301,10 @@ pub fn main(init: std.process.Init) anyerror!void {
             );
             vehicle.prev_move_time = time_passed;
         }
+        // End variable update ======================
 
-        // Collect draw jobs and prepare for drawing
+        // Per frame preparation for drawing ======================
+        // Collect draw jobs and
         draw_jobs.clearRetainingCapacity();
         // all the blocks, all the items, and the vehicle
         try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 1);
@@ -300,8 +312,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         const vehicle_draw_job = try vehicle.drawJob(&asset_db.texture_db, vehicle_z_order);
         draw_jobs.appendAssumeCapacity(vehicle_draw_job);
         render.sortDrawJobs(&draw_jobs);
+        // ======================
 
-        // Render to Render Texture
+        // Render to Render Texture ================
         rl.beginTextureMode(render_texture);
         rl.clearBackground(.blank);
         for (draw_jobs.items) |job| {
@@ -317,9 +330,9 @@ pub fn main(init: std.process.Init) anyerror!void {
             fill_color,
         );
         rl.endTextureMode();
+        // =======================
 
-        // Draw
-        //----------------------------------------------------------------------------------
+        // Actual Draw ===============
         rl.beginDrawing();
         defer rl.endDrawing();
         rl.clearBackground(.blank);
@@ -351,7 +364,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
         // rl.drawText(mouse_pos_text, 30, screen_height - 40, 32, .sky_blue);
         // rl.drawText(key_down_text, screen_width - 200, screen_height - 40, 32, .sky_blue);
-        rl.drawFPS(@divTrunc(screen_width, 2) - 30, 32);
-        //----------------------------------------------------------------------------------
+        // rl.drawFPS(@divTrunc(screen_width, 2) - 30, 32);
+        // End Actual Draw ==================
     }
 }

@@ -38,7 +38,7 @@ pub const Vehicle = struct {
     pub fn addFuel(self: *Self, amount: f32) void {
         self.fuel += amount;
         self.fuel = @max(0.0, @min(1.0, self.fuel));
-        std.debug.print("Fuel: {}\n", .{self.fuel});
+        // std.debug.print("Fuel: {}\n", .{self.fuel});
     }
 
     pub fn computeNextMoveCooldown(self: *Self, min_cd: f32, max_cd: f32) void {
