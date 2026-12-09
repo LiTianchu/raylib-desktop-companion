@@ -34,6 +34,18 @@ pub const ThirstRecover = struct {
     }
 };
 
+pub const ThirstDamage = struct {
+    const Self = @This();
+    damage_amount: f32,
+    pub fn init(damage_amount: f32) Self {
+        return .{ .damage_amount = damage_amount };
+    }
+    pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
+        player_state.thirst -= self.damage_amount;
+        player_state.thirst = std.math.clamp(player_state.thirst, 0.0, 1.0);
+    }
+};
+
 pub const HungerRecover = struct {
     const Self = @This();
     recover_amount: f32,
@@ -81,6 +93,7 @@ pub const ItemEffect = union(enum) {
     wellness_recover: WellnessRecover,
     hunger_recover: HungerRecover,
     thirst_recover: ThirstRecover,
+    thirst_damage: ThirstDamage,
     fuel_recover: FuelRecover,
 
     pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
@@ -94,25 +107,47 @@ pub const InventoryItem = struct {
     const Self = @This();
     item_id: InventoryItemId,
     texture_id: res.TextureId,
-    effect: ItemEffect,
+    effects: std.ArrayList(ItemEffect),
     cost: usize,
+    name: [:0]const u8,
+    desc: [:0]const u8,
+    effect_desc: [:0]const u8,
 
-    pub fn init(item_id: InventoryItemId, texture_id: res.TextureId, effect: ItemEffect, cost: usize) Self {
+    pub fn init(
+        item_id: InventoryItemId,
+        texture_id: res.TextureId,
+        effects: std.ArrayList(ItemEffect),
+        cost: usize,
+        name: [:0]const u8,
+        desc: [:0]const u8,
+        effect_desc: [:0]const u8,
+    ) Self {
         return .{
             .item_id = item_id,
             .texture_id = texture_id,
-            .effect = effect,
+            .effects = effects,
             .cost = cost,
+            .name = name,
+            .desc = desc,
+            .effect_desc = effect_desc,
         };
+    }
+
+    pub fn deinit(self: *Self, gpa: std.mem.Allocator) void {
+        self.effects.deinit(gpa);
     }
 
     pub fn fromJson(gpa: std.mem.Allocator, source: []const u8, texture_db: *const asset.TextureDatabase) !Self {
         const Definition = struct {
             item_id: InventoryItemId,
             texture_path: []const u8,
-            effect: ItemEffect,
+            effects: []ItemEffect,
             cost: usize,
+            name: [:0]const u8,
+            desc: [:0]const u8,
+            effect_desc: [:0]const u8,
         };
+
         const parsed = try std.json.parseFromSlice(Definition, gpa, source, .{});
         defer parsed.deinit();
         const definition = parsed.value;
@@ -120,16 +155,41 @@ pub const InventoryItem = struct {
         if (definition.cost < 0) {
             return error.InvalidInventoryItemCost;
         }
-        switch (definition.effect) {
-            .currency_increase => {},
-            inline .wellness_recover, .fuel_recover, .hunger_recover, .thirst_recover => |effect| {
-                if (!std.math.isFinite(effect.recover_amount) or effect.recover_amount < 0) {
-                    return error.InvalidRecoverAmount;
-                }
-            },
+        for (definition.effects) |eff| {
+            switch (eff) {
+                .currency_increase => {},
+                .thirst_damage => |effect| {
+                    if (!std.math.isFinite(effect.damage_amount) or effect.damage_amount < 0) {
+                        return error.InvalidDamageAmount;
+                    }
+                },
+                inline .wellness_recover,
+                .fuel_recover,
+                .hunger_recover,
+                .thirst_recover,
+                => |effect| {
+                    if (!std.math.isFinite(effect.recover_amount) or effect.recover_amount < 0) {
+                        return error.InvalidRecoverAmount;
+                    }
+                },
+            }
         }
         const texture_id = texture_db.already_loaded.get(definition.texture_path) orelse return error.ItemTextureNotLoaded;
-        return .init(definition.item_id, texture_id, definition.effect, definition.cost);
+
+        var effect_list: std.ArrayList(ItemEffect) = .empty;
+        for (definition.effects) |e| {
+            try effect_list.append(gpa, e);
+        }
+
+        return .init(
+            definition.item_id,
+            texture_id,
+            effect_list,
+            definition.cost,
+            definition.name,
+            definition.desc,
+            definition.effect_desc,
+        );
     }
 };
 
@@ -164,6 +224,11 @@ pub const CollectibleItem = struct {
         }
         switch (definition.effect) {
             .currency_increase => {},
+            .thirst_damage => |effect| {
+                if (!std.math.isFinite(effect.damage_amount) or effect.damage_amount < 0) {
+                    return error.InvalidDamageAmount;
+                }
+            },
             inline .wellness_recover, .fuel_recover, .hunger_recover, .thirst_recover => |effect| {
                 if (!std.math.isFinite(effect.recover_amount) or effect.recover_amount < 0) {
                     return error.InvalidRecoverAmount;

@@ -206,6 +206,13 @@ pub fn main(init: std.process.Init) anyerror!void {
     var inventory_items: std.ArrayList(item.InventoryItem) = .empty;
     defer inventory_items.deinit(gpa);
     try item.loadInventoryItemsFromFolder(gpa, &inventory_items, &asset_db.texture_db, "assets/inventory/data");
+    // deinit the allocated item effects
+    defer {
+        for (inventory_items.items) |*it| {
+            it.deinit(gpa);
+        }
+    }
+
     // End initialize inventory ================
 
     // Initialize scene ============================
@@ -395,6 +402,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fuel_bar_size = &fuel_bar_size,
         .fuel_bar_fade_config = &fuel_bar_fade_config,
         .inventory_items = &inventory_items,
+        .texture_db = &asset_db.texture_db,
     };
     // End initialize UI drawing =======================
 

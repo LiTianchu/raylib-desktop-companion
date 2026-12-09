@@ -3,6 +3,7 @@ const rl = @import("raylib");
 const rgui = @import("raygui");
 const helper = @import("helper.zig");
 const item = @import("item.zig");
+const asset = @import("asset.zig");
 
 pub const Direction = enum {
     top_left,
@@ -70,6 +71,7 @@ pub const PanelState = struct {
     fuel_bar_size: *const rl.Vector2,
     fuel_bar_fade_config: *const UiFadeConfig,
     inventory_items: *const std.ArrayList(item.InventoryItem),
+    texture_db: *const asset.TextureDatabase,
 
     pub fn halfScreenWidth(self: *const Self) i32 {
         return @divTrunc(self.screen_width.*, 2);
@@ -121,7 +123,17 @@ pub fn drawFuelBar(fuel: *f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Co
 
 pub fn drawShopInventory(state: *const PanelState) !void {
     var hover_cell: rl.Vector2 = .init(0, 0);
-    _ = rgui.grid(.init(0, 55, 500, 800), "", 100, 1, &hover_cell);
+    const cells_x: usize = 3;
+    const cells_y: usize = 5;
+    const shop_panel_offset: rl.Vector2 = .init(0, 55);
+    const cell_size: f32 = 100;
+    _ = rgui.grid(
+        .init(shop_panel_offset.x, shop_panel_offset.y, cell_size * cells_x, cell_size * cells_y),
+        "",
+        cell_size,
+        1,
+        &hover_cell,
+    );
 
     var bottom_text_buf: [64]u8 = undefined;
     const bottom_text = try std.mem.printSentinel(
@@ -130,6 +142,27 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         .{ hover_cell.x, hover_cell.y },
         0,
     );
+
+    // inventory icons
+    for (state.inventory_items.items, 0..) |it, i| {
+        const x = i % cells_x;
+        const y = @divTrunc(i, cells_x);
+        const texture_res: *asset.TextureResource = try state.texture_db.getTextureById(it.texture_id);
+        const src_rect: rl.Rectangle = .init(
+            0,
+            0,
+            @floatFromInt(texture_res.texture.width),
+            @floatFromInt(texture_res.texture.height),
+        );
+
+        const dst_rect: rl.Rectangle = .init(
+            @as(f32, @floatFromInt(x)) * cell_size + shop_panel_offset.x,
+            @as(f32, @floatFromInt(y)) * cell_size + shop_panel_offset.y,
+            cell_size,
+            cell_size,
+        );
+        rl.drawTexturePro(texture_res.texture, src_rect, dst_rect, rl.Vector2.zero(), 0, .white);
+    }
 
     drawTextPivoted(
         state.body_font.*,
