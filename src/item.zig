@@ -4,18 +4,19 @@ const asset = @import("asset.zig");
 const player = @import("player.zig");
 const res = @import("resource.zig");
 pub const CollectibleItemId = usize;
+pub const InventoryItemId = usize;
 
 pub const CurrencyIncrease = struct {
     const Self = @This();
-    increase_amount: f32,
+    increase_amount: usize,
 
-    pub fn init(increase_amount: f32) Self {
+    pub fn init(increase_amount: usize) Self {
         return .{ .increase_amount = increase_amount };
     }
 
     pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
-        player_state.wellness += self.recover_amount;
-        player_state.wellness = std.math.clamp(player_state.wellness, 0.0, 1.0);
+        player_state.currency += self.increase_amount;
+        player_state.currency = std.math.clamp(player_state.currency, 0, 99999999);
     }
 };
 
@@ -48,6 +49,7 @@ pub const FuelRecover = struct {
 
 pub const ItemEffect = union(enum) {
     const Self = @This();
+    currency_increase: CurrencyIncrease,
     wellness_recover: WellnessRecover,
     fuel_recover: FuelRecover,
 
@@ -58,7 +60,22 @@ pub const ItemEffect = union(enum) {
     }
 };
 
-pub const InventoryItem = struct {};
+pub const InventoryItem = struct {
+    const Self = @This();
+    item_id: InventoryItemId,
+    texture_id: res.TextureId,
+    effect: ItemEffect,
+    cost: usize,
+
+    pub fn init(item_id: InventoryItemId, texture_id: res.TextureId, effect: ItemEffect, cost: usize) Self {
+        return .{
+            .item_id = item_id,
+            .texture_id = texture_id,
+            .effect = effect,
+            .cost = cost,
+        };
+    }
+};
 
 pub const CollectibleItem = struct {
     const Self = @This();
@@ -89,18 +106,20 @@ pub const CollectibleItem = struct {
         if (!std.math.isFinite(definition.random_weight) or definition.random_weight < 0) {
             return error.InvalidItemWeight;
         }
-        const recover_amount = switch (definition.effect) {
-            inline else => |effect| effect.recover_amount,
-        };
-        if (!std.math.isFinite(recover_amount) or recover_amount < 0) {
-            return error.InvalidRecoverAmount;
+        switch (definition.effect) {
+            .currency_increase => {},
+            inline .wellness_recover, .fuel_recover => |effect| {
+                if (!std.math.isFinite(effect.recover_amount) or effect.recover_amount < 0) {
+                    return error.InvalidRecoverAmount;
+                }
+            },
         }
         const texture_id = texture_db.already_loaded.get(definition.texture_path) orelse return error.ItemTextureNotLoaded;
         return .init(definition.item_id, texture_id, definition.effect, definition.random_weight);
     }
 };
 
-pub fn loadItemsFromFolder(
+pub fn loadCollectibleItemsFromFolder(
     gpa: std.mem.Allocator,
     result: *std.ArrayList(CollectibleItem),
     texture_db: *const asset.TextureDatabase,

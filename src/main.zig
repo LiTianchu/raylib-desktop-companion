@@ -174,7 +174,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Initialize collectibles
     var collectible_items: std.ArrayList(item.CollectibleItem) = .empty;
     defer collectible_items.deinit(gpa);
-    try item.loadItemsFromFolder(gpa, &collectible_items, &asset_db.texture_db, "assets/collectibles/data");
+    try item.loadCollectibleItemsFromFolder(gpa, &collectible_items, &asset_db.texture_db, "assets/collectibles/data");
 
     var collectible_weight_cumsum: std.ArrayList(f32) = .empty;
     defer collectible_weight_cumsum.deinit(gpa);
