@@ -394,6 +394,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fuel_bar_fill_color = &fuel_bar_fill_color,
         .fuel_bar_size = &fuel_bar_size,
         .fuel_bar_fade_config = &fuel_bar_fade_config,
+        .inventory_items = &inventory_items,
     };
     // End initialize UI drawing =======================
 

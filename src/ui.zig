@@ -2,6 +2,7 @@ const std = @import("std");
 const rl = @import("raylib");
 const rgui = @import("raygui");
 const helper = @import("helper.zig");
+const item = @import("item.zig");
 
 pub const Direction = enum {
     top_left,
@@ -14,20 +15,6 @@ pub const Direction = enum {
     bottom,
     bottom_right,
 };
-
-pub fn drawFuelBar(fuel: *f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
-    const old_fill = rgui.getStyle(.slider, .base_color_pressed);
-
-    rgui.setAlpha(alpha);
-    rgui.setStyle(.slider, .base_color_pressed, rl.colorToInt(fill_color));
-
-    rgui.lock();
-    _ = rgui.sliderBar(rect, null, null, fuel, 0.0, 1.0);
-    rgui.unlock();
-
-    rgui.setStyle(.slider, .base_color_pressed, old_fill);
-    rgui.setAlpha(1.0);
-}
 
 pub fn computeFuelBarColor(fuel: f32) rl.Color {
     const hsv_green: rl.Vector3 = .{ .x = 100, .y = 0.5, .z = 0.95 };
@@ -82,6 +69,7 @@ pub const PanelState = struct {
     fuel_bar_fill_color: *rl.Color,
     fuel_bar_size: *const rl.Vector2,
     fuel_bar_fade_config: *const UiFadeConfig,
+    inventory_items: *const std.ArrayList(item.InventoryItem),
 
     pub fn halfScreenWidth(self: *const Self) i32 {
         return @divTrunc(self.screen_width.*, 2);
@@ -107,6 +95,7 @@ pub fn drawGamePanel(state: *const PanelState) !void {
         state.fuel_bar_fill_color.*,
     );
     if (rl.isWindowFocused()) {
+        try drawShopInventory(state);
         try drawStandaloneLabels(state);
     }
 }
@@ -114,6 +103,44 @@ pub fn drawGamePanel(state: *const PanelState) !void {
 pub fn drawTopBarBg(state: *const PanelState) !void {
     rl.drawRectangle(0, 0, state.screen_width.*, 50, .black);
     rl.drawRectangle(0, 50, state.screen_width.*, 5, .dark_blue);
+}
+
+pub fn drawFuelBar(fuel: *f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
+    const old_fill = rgui.getStyle(.slider, .base_color_pressed);
+
+    rgui.setAlpha(alpha);
+    rgui.setStyle(.slider, .base_color_pressed, rl.colorToInt(fill_color));
+
+    rgui.lock();
+    _ = rgui.sliderBar(rect, null, null, fuel, 0.0, 1.0);
+    rgui.unlock();
+
+    rgui.setStyle(.slider, .base_color_pressed, old_fill);
+    rgui.setAlpha(1.0);
+}
+
+pub fn drawShopInventory(state: *const PanelState) !void {
+    var hover_cell: rl.Vector2 = .init(0, 0);
+    _ = rgui.grid(.init(0, 55, 500, 800), "", 100, 1, &hover_cell);
+
+    var bottom_text_buf: [64]u8 = undefined;
+    const bottom_text = try std.mem.printSentinel(
+        &bottom_text_buf,
+        "Currently selected: ({}, {})",
+        .{ hover_cell.x, hover_cell.y },
+        0,
+    );
+
+    drawTextPivoted(
+        state.body_font.*,
+        bottom_text,
+        Direction.top,
+        .init(500 / 2, 800 + 55 + 10),
+        0,
+        state.body_font_size.*,
+        state.body_font_spacing.*,
+        state.body_font_color.*,
+    );
 }
 
 pub fn drawStandaloneLabels(state: *const PanelState) !void {
