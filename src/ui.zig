@@ -87,7 +87,7 @@ pub fn drawGamePanel(state: *const PanelState) !void {
         try drawTopBarBg(state);
     }
     drawFuelBar(
-        state.fuel,
+        state.fuel.*,
         .init(
             @as(f32, @floatFromInt(state.screen_width.*)) / 2 - state.fuel_bar_size.*.x / 2,
             15,
@@ -108,14 +108,15 @@ pub fn drawTopBarBg(state: *const PanelState) !void {
     rl.drawRectangle(0, 50, state.screen_width.*, 5, .dark_blue);
 }
 
-pub fn drawFuelBar(fuel: *f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
+pub fn drawFuelBar(fuel: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
+    var display_fuel = std.math.clamp(fuel, 0.0, 1.0);
     const old_fill = rgui.getStyle(.slider, .base_color_pressed);
 
     rgui.setAlpha(alpha);
     rgui.setStyle(.slider, .base_color_pressed, rl.colorToInt(fill_color));
 
     rgui.lock();
-    _ = rgui.sliderBar(rect, null, null, fuel, 0.0, 1.0);
+    _ = rgui.sliderBar(rect, null, null, &display_fuel, 0.0, 1.0);
     rgui.unlock();
 
     rgui.setStyle(.slider, .base_color_pressed, old_fill);

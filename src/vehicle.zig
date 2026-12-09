@@ -45,6 +45,12 @@ pub const Vehicle = struct {
         // std.debug.print("Fuel: {}\n", .{self.fuel});
     }
 
+    pub fn consumeFuel(self: *Self, delta_time: f32) bool {
+        const had_fuel = self.fuel.* > 0;
+        self.addFuel(-self.fuel_reduce_speed * delta_time);
+        return had_fuel and self.fuel.* == 0;
+    }
+
     pub fn computeNextMoveCooldown(self: *Self, min_cd: f32, max_cd: f32) void {
         const x = std.math.clamp(self.fuel.* / self.max_speed_fuel_threshold, 0.0, 1.0);
         const t = helper.easeInOutSine(x); // sine

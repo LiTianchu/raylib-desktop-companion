@@ -420,11 +420,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         was_key_down = key_down;
 
         rl.updateMusicStream(music_track);
-        if (vehicle.fuel.* > 0) {
-            if (vehicle.fuel.* - vehicle.fuel_reduce_speed * delta_time <= 0) {
-                std.debug.print("\n[INFO] Fuel ran out!", .{});
-            }
-            vehicle.fuel.* -= vehicle.fuel_reduce_speed * delta_time;
+        if (vehicle.consumeFuel(delta_time)) {
+            std.debug.print("[INFO] Fuel ran out!\n", .{});
         }
 
         vehicle.computeNextMoveCooldown(min_speed_move_cooldown, full_speed_move_cooldown);
