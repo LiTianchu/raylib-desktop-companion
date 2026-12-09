@@ -96,3 +96,7 @@ pub fn buildTextureCumsum(
         }
     }
 }
+
+pub fn vector2FromInts(int1: anytype, int2: anytype) rl.Vector2 {
+    return rl.Vector2.init(@floatFromInt(int1), @floatFromInt(int2));
+}

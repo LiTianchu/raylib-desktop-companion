@@ -3,6 +3,18 @@ const rl = @import("raylib");
 const rgui = @import("raygui");
 const helper = @import("helper.zig");
 
+pub const Direction = enum {
+    top_left,
+    top,
+    top_right,
+    left,
+    center,
+    right,
+    bottom_left,
+    bottom,
+    bottom_right,
+};
+
 pub fn drawFuelBar(fuel: *f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
     const old_fill = rgui.getStyle(.slider, .base_color_pressed);
 
@@ -57,6 +69,18 @@ pub const PanelState = struct {
     screen_width: *const i32,
     screen_height: *const i32,
     was_key_down: *bool,
+    body_font: *const rl.Font,
+    body_font_size: *const f32,
+    body_font_color: *const rl.Color,
+    body_font_spacing: *const f32,
+    wellness: *f32,
+
+    pub fn halfScreenWidth(self: *const Self) i32 {
+        return @divTrunc(self.screen_width.*, 2);
+    }
+    pub fn halfScreenHeight(self: *const Self) i32 {
+        return @divTrunc(self.screen_height.*, 2);
+    }
 };
 
 pub fn drawGamePanel(state: PanelState) !void {
@@ -68,14 +92,84 @@ pub fn drawGamePanel(state: PanelState) !void {
         .{ mouse_pos.x, mouse_pos.y },
         0,
     );
-    var key_down_text_buf: [64]u8 = undefined;
-    const key_down_text = try std.mem.printSentinel(
-        &key_down_text_buf,
-        "Key Down: {}",
-        .{state.was_key_down},
+    var wellness_text_buf: [64]u8 = undefined;
+    const wellness_text = try std.mem.printSentinel(
+        &wellness_text_buf,
+        "Condition: {d:.1}%",
+        .{state.wellness.* * 100},
         0,
     );
-    rl.drawText(mouse_pos_text, 30, state.screen_height.* - 40, 32, .sky_blue);
-    rl.drawText(key_down_text, state.screen_width.* - 200, state.screen_height.* - 40, 32, .sky_blue);
+
+    drawTextPivoted(
+        state.body_font.*,
+        mouse_pos_text,
+        Direction.bottom_left,
+        helper.vector2FromInts(20, state.screen_height.* - 10),
+        0,
+        state.body_font_size.*,
+        state.body_font_spacing.*,
+        state.body_font_color.*,
+    );
+
+    drawTextPivoted(
+        state.body_font.*,
+        wellness_text,
+        Direction.bottom_right,
+        helper.vector2FromInts(state.screen_width.* - 20, state.screen_height.* - 10),
+        0,
+        state.body_font_size.*,
+        state.body_font_spacing.*,
+        state.body_font_color.*,
+    );
+
+    drawTextPivoted(
+        state.body_font.*,
+        "Unfocus this app to hide the Text & Panels!",
+        Direction.bottom,
+        helper.vector2FromInts(state.halfScreenWidth(), state.screen_height.* - 10),
+        0,
+        state.body_font_size.*,
+        state.body_font_spacing.*,
+        state.body_font_color.*,
+    );
+
     rl.drawFPS(@divTrunc(state.screen_width.*, 2) - 30, 32);
+}
+
+pub fn drawTextPivoted(
+    font: rl.Font,
+    text: [:0]const u8,
+    pivot: Direction,
+    position: rl.Vector2,
+    rotation: f32,
+    font_size: f32,
+    spacing: f32,
+    tint: rl.Color,
+) void {
+    const text_size: rl.Vector2 = rl.measureTextEx(font, text, font_size, spacing);
+    const text_pivot_pos = computePivotPosition(pivot, text_size);
+    rl.drawTextPro(
+        font,
+        text,
+        position,
+        text_pivot_pos,
+        rotation,
+        font_size,
+        spacing,
+        tint,
+    );
+}
+
+pub fn computePivotPosition(pivot: Direction, size: rl.Vector2) rl.Vector2 {
+    return switch (pivot) {
+        Direction.top_left => .init(0, 0),
+        Direction.top => .init(size.x / 2, 0),
+        Direction.top_right => .init(size.x, 0),
+        Direction.left => .init(0, size.y / 2),
+        Direction.center => .init(size.x / 2, size.y / 2),
+        Direction.right => .init(size.x, size.y / 2),
+        Direction.bottom_left => .init(0, size.y),
+        Direction.bottom => .init(size.x / 2, size.y),
+        Direction.bottom_right => .init(size.x, size.y),
+    };
 }

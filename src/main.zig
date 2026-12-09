@@ -234,8 +234,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.x / 2.0,
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
-    const fuel_reduce_speed: f32 = 0.05;
-    const fuel_per_keystroke: f32 = 0.05;
+    const fuel_reduce_speed: f32 = 0.015;
+    const fuel_per_keystroke: f32 = 0.015;
     const max_speed_fuel_threshold: f32 = 0.25;
     const full_speed_move_cooldown: f32 = 0.0165; // 60fps
     const min_speed_move_cooldown: f32 = 0.16;
@@ -346,19 +346,33 @@ pub fn main(init: std.process.Init) anyerror!void {
     // End initialize game world drawing =======================
 
     // Initialize UI Drawing ==========================
-    const fuel_bar_size: rl.Vector2 = .init(75, 8);
+    const fuel_bar_size: rl.Vector2 = .init(75, 6);
     const fuel_bar_fade_config: ui.UiFadeConfig = .{
         .fade_in_start_sec = 0.0,
         .fade_in_end_sec = 0.0,
-        .fade_out_start_sec = 5.0,
-        .fade_out_end_sec = 8.0,
+        .fade_out_start_sec = 2.0,
+        .fade_out_end_sec = 5.0,
     };
 
+    const body_font_size: f32 = 38;
+    const body_font = try rl.loadFontEx(
+        "assets/fonts/pixelify_sans/PixelifySans-VariableFont_wght.ttf",
+        @intFromFloat(body_font_size),
+        null,
+    );
+    const body_font_color: rl.Color = .ray_white;
+    const body_font_spacing: f32 = 2;
     const panel_state: ui.PanelState = .{
         .screen_width = &screen_width,
         .screen_height = &screen_height,
         .was_key_down = &was_key_down,
+        .body_font = &body_font,
+        .body_font_size = &body_font_size,
+        .body_font_color = &body_font_color,
+        .body_font_spacing = &body_font_spacing,
+        .wellness = &player_state.wellness,
     };
+
     // End initialize UI drawing =======================
 
     // Main game loop
@@ -427,7 +441,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             render.draw(&job);
         }
 
-        const alpha = ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_key_down_time);
+        const alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_key_down_time);
         const fill_color = ui.computeFuelBarColor(vehicle.fuel.*);
         ui.drawFuelBar(
             vehicle.fuel,
