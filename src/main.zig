@@ -41,7 +41,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
-    var player_state: player.PlayerState = .init(1.0, 1.0, 5);
+    var player_state: player.PlayerState = .init(1.0, 1.0, 1.0, 1.0, 5);
     var time_passed: f32 = 0.0;
 
     rl.setConfigFlags(.{
@@ -98,14 +98,17 @@ pub fn main(init: std.process.Init) anyerror!void {
     var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var block_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var collectible_texture_paths: std.ArrayList([:0]const u8) = .empty;
+    var inventory_texture_paths: std.ArrayList([:0]const u8) = .empty;
 
     defer asset.freeFileList(gpa, &object_texture_paths);
     defer asset.freeFileList(gpa, &block_texture_paths);
     defer asset.freeFileList(gpa, &collectible_texture_paths);
+    defer asset.freeFileList(gpa, &inventory_texture_paths);
 
     try asset.getFileListFromFolder(gpa, &object_texture_paths, "assets/objects", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &block_texture_paths, "assets/blocks", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &collectible_texture_paths, "assets/collectibles", ".png;.jpg", true);
+    try asset.getFileListFromFolder(gpa, &inventory_texture_paths, "assets/inventory", ".png;.jpg", true);
 
     var asset_db = asset.AssetDatabase.init(asset.TextureDatabase.init(gpa));
     defer asset_db.deinit();
@@ -131,6 +134,10 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     for (collectible_texture_paths.items) |path| {
         _ = try asset_db.texture_db.getOrLoadTextureByPath(path, asset.Pivot.bottom_center);
+    }
+
+    for (inventory_texture_paths.items) |path| {
+        _ = try asset_db.texture_db.getOrLoadTextureByPath(path, asset.Pivot.top_left);
     }
 
     for (object_texture_ids.items) |i| {
@@ -194,6 +201,12 @@ pub fn main(init: std.process.Init) anyerror!void {
         min_collectible_spawn_distance +
         rand.float(f32) * (max_collectible_spawn_distance - min_collectible_spawn_distance);
     // End initialize collectibles
+
+    // Initialize inventory ==================
+    var inventory_items: std.ArrayList(item.InventoryItem) = .empty;
+    defer inventory_items.deinit(gpa);
+    try item.loadInventoryItemsFromFolder(gpa, &inventory_items, &asset_db.texture_db, "assets/inventory/data");
+    // End initialize inventory ================
 
     // Initialize scene ============================
     const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
@@ -373,6 +386,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         .body_font_color = &body_font_color,
         .body_font_spacing = &body_font_spacing,
         .wellness = &player_state.wellness,
+        .hunger = &player_state.hunger,
+        .thirst = &player_state.thirst,
         .currency = &player_state.currency,
         .fuel = &player_state.fuel,
         .fuel_bar_alpha = &fuel_bar_alpha,

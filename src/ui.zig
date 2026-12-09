@@ -74,6 +74,8 @@ pub const PanelState = struct {
     body_font_color: *const rl.Color,
     body_font_spacing: *const f32,
     wellness: *f32,
+    hunger: *f32,
+    thirst: *f32,
     currency: *usize,
     fuel: *f32,
     fuel_bar_alpha: *f32,

@@ -30,12 +30,16 @@ pub const Character = struct {
 pub const PlayerState = struct {
     const Self = @This();
     wellness: f32,
+    hunger: f32,
+    thirst: f32,
     fuel: f32,
     currency: usize,
 
-    pub fn init(wellness: f32, fuel: f32, currency: usize) Self {
+    pub fn init(wellness: f32, hunger: f32, thirst: f32, fuel: f32, currency: usize) Self {
         return .{
             .wellness = wellness,
+            .hunger = hunger,
+            .thirst = thirst,
             .fuel = fuel,
             .currency = currency,
         };
