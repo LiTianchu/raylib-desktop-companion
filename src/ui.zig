@@ -51,3 +51,31 @@ pub const UiFadeConfig = struct {
         };
     }
 };
+
+pub const PanelState = struct {
+    const Self = @This();
+    screen_width: *const i32,
+    screen_height: *const i32,
+    was_key_down: *bool,
+};
+
+pub fn drawGamePanel(state: PanelState) !void {
+    var mouse_pos_text_buf: [64]u8 = undefined;
+    const mouse_pos: rl.Vector2 = rl.getMousePosition();
+    const mouse_pos_text = try std.mem.printSentinel(
+        &mouse_pos_text_buf,
+        "Mouse pos: ({}, {})",
+        .{ mouse_pos.x, mouse_pos.y },
+        0,
+    );
+    var key_down_text_buf: [64]u8 = undefined;
+    const key_down_text = try std.mem.printSentinel(
+        &key_down_text_buf,
+        "Key Down: {}",
+        .{state.was_key_down},
+        0,
+    );
+    rl.drawText(mouse_pos_text, 30, state.screen_height.* - 40, 32, .sky_blue);
+    rl.drawText(key_down_text, state.screen_width.* - 200, state.screen_height.* - 40, 32, .sky_blue);
+    rl.drawFPS(@divTrunc(state.screen_width.*, 2) - 30, 32);
+}

@@ -48,7 +48,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .window_transparent = true,
         .window_undecorated = true,
         .window_topmost = true,
-        .window_mouse_passthrough = true,
+        .window_mouse_passthrough = false,
     });
 
     rl.initWindow(800, 450, "Desktop Companion");
@@ -353,6 +353,12 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fade_out_start_sec = 5.0,
         .fade_out_end_sec = 8.0,
     };
+
+    const panel_state: ui.PanelState = .{
+        .screen_width = &screen_width,
+        .screen_height = &screen_height,
+        .was_key_down = &was_key_down,
+    };
     // End initialize UI drawing =======================
 
     // Main game loop
@@ -366,8 +372,6 @@ pub fn main(init: std.process.Init) anyerror!void {
             prev_key_down_time = time_passed;
         }
         was_key_down = key_down;
-
-        const mouse_pos: rl.Vector2 = rl.getMousePosition();
 
         rl.updateMusicStream(music_track);
         if (vehicle.fuel.* > 0) {
@@ -439,21 +443,6 @@ pub fn main(init: std.process.Init) anyerror!void {
         defer rl.endDrawing();
         rl.clearBackground(.blank);
 
-        var mouse_pos_text_buf: [64]u8 = undefined;
-        _ = try std.mem.printSentinel(
-            &mouse_pos_text_buf,
-            "Mouse pos: ({}, {})",
-            .{ mouse_pos.x, mouse_pos.y },
-            0,
-        );
-        var key_down_text_buf: [64]u8 = undefined;
-        _ = try std.mem.printSentinel(
-            &key_down_text_buf,
-            "Key Down: {}",
-            .{key_down},
-            0,
-        );
-
         // draw the render texture on screen
         rl.drawTexturePro(
             render_texture.texture,
@@ -464,9 +453,17 @@ pub fn main(init: std.process.Init) anyerror!void {
             .white,
         );
 
-        // rl.drawText(mouse_pos_text, 30, screen_height - 40, 32, .sky_blue);
-        // rl.drawText(key_down_text, screen_width - 200, screen_height - 40, 32, .sky_blue);
-        // rl.drawFPS(@divTrunc(screen_width, 2) - 30, 32);
+        // when window is focused, show the interactable game panel
+        if (rl.isWindowFocused()) {
+            rl.clearWindowState(.{
+                .window_mouse_passthrough = true,
+            });
+            try ui.drawGamePanel(panel_state);
+        } else {
+            rl.setWindowState(.{
+                .window_mouse_passthrough = true,
+            });
+        }
         // End actual draw ==================
     }
 }
