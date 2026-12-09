@@ -61,6 +61,7 @@ pub const PanelState = struct {
     body_font_size: *const f32,
     body_font_color: *const rl.Color,
     body_font_spacing: *const f32,
+    time_passed: *f32,
     wellness: *f32,
     hunger: *f32,
     thirst: *f32,
@@ -128,6 +129,15 @@ pub fn drawShopInventory(state: *const PanelState) !void {
     const cell_padding: f32 = 10;
     const shop_panel_offset: rl.Vector2 = .init(0, 55);
     const cell_size: f32 = 100;
+
+    rl.drawRectangle(
+        @trunc(shop_panel_offset.x),
+        @trunc(shop_panel_offset.y),
+        @trunc(cells_x * cell_size),
+        @trunc(cells_y * cell_size),
+        .black,
+    );
+
     _ = rgui.grid(
         .init(shop_panel_offset.x, shop_panel_offset.y, cell_size * cells_x, cell_size * cells_y),
         "",
@@ -142,6 +152,19 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         700,
         400,
     );
+
+    const selected_cell_index: isize = @as(isize, @trunc(hover_cell.x)) +
+        @as(isize, @trunc(hover_cell.y)) * cells_x;
+
+    if (hover_cell.x >= 0) {
+        rl.drawRectangle(
+            @trunc(hover_cell.x * cell_size + shop_panel_offset.x),
+            @trunc(hover_cell.y * cell_size + shop_panel_offset.y),
+            cell_size,
+            cell_size,
+            .sky_blue,
+        );
+    }
 
     // inventory icons
     for (state.inventory_items.items, 0..) |it, i| {
@@ -164,13 +187,10 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         rl.drawTexturePro(texture_res.texture, src_rect, dst_rect, rl.Vector2.zero(), 0, .white);
     }
 
-    const selected_item_index: isize = @as(isize, @intFromFloat(hover_cell.x)) +
-        @as(isize, @intFromFloat(hover_cell.y)) * cells_x;
-
-    if (selected_item_index >= 0 and
-        selected_item_index < state.inventory_items.items.len)
+    if (selected_cell_index >= 0 and
+        selected_cell_index < state.inventory_items.items.len)
     {
-        const index = @as(usize, @intCast(selected_item_index));
+        const index = @as(usize, @intCast(selected_cell_index));
         const selected_item = state.inventory_items.items[index];
         var item_name_text_buf: [64]u8 = undefined;
         const item_name_text = try std.mem.printSentinel(
@@ -287,15 +307,15 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
     const mouse_pos: rl.Vector2 = rl.getMousePosition();
     const mouse_pos_text = try std.mem.printSentinel(
         &mouse_pos_text_buf,
-        "Mouse pos: ({}, {})",
+        "Mouse position: ({}, {})",
         .{ mouse_pos.x, mouse_pos.y },
         0,
     );
-    var wellness_text_buf: [64]u8 = undefined;
-    const wellness_text = try std.mem.printSentinel(
-        &wellness_text_buf,
-        "Condition: {d:.1}%",
-        .{state.wellness.* * 100},
+    var time_text_buf: [64]u8 = undefined;
+    const time_text = try std.mem.printSentinel(
+        &time_text_buf,
+        "Time Passed: {d:.0} Secs",
+        .{state.time_passed.*},
         0,
     );
 
@@ -323,7 +343,7 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
 
     drawTextPivoted(
         state.body_font.*,
-        wellness_text,
+        time_text,
         Direction.bottom_right,
         helper.vector2FromInts(state.screen_width.* - 20, state.screen_height.* - 10),
         0,

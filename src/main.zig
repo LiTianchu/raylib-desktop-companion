@@ -392,6 +392,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .body_font_size = &body_font_size,
         .body_font_color = &body_font_color,
         .body_font_spacing = &body_font_spacing,
+        .time_passed = &time_passed,
         .wellness = &player_state.wellness,
         .hunger = &player_state.hunger,
         .thirst = &player_state.thirst,
