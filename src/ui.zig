@@ -4,6 +4,7 @@ const rgui = @import("raygui");
 const helper = @import("helper.zig");
 const item = @import("item.zig");
 const asset = @import("asset.zig");
+const player = @import("player.zig");
 
 pub const Direction = enum {
     top_left,
@@ -18,12 +19,68 @@ pub const Direction = enum {
 };
 
 pub fn computeFuelBarColor(fuel: f32) rl.Color {
-    const hsv_green: rl.Vector3 = .{ .x = 100, .y = 0.5, .z = 0.95 };
+    return computeBarColor(fuel, .{ .x = 100, .y = 0.5, .z = 0.95 });
+}
+
+fn computeBarColor(progress: f32, full_hsv: rl.Vector3) rl.Color {
     const hsv_red: rl.Vector3 = .{ .x = 5, .y = 0.5, .z = 0.95 };
-    const lerped_hsv: rl.Vector3 = .{ .x = rl.math.lerp(hsv_red.x, hsv_green.x, fuel), .y = hsv_green.y, .z = hsv_green.z };
+    const t = std.math.clamp(progress, 0.0, 1.0);
+    const lerped_hsv: rl.Vector3 = .{
+        .x = rl.math.lerp(hsv_red.x, full_hsv.x, t),
+        .y = rl.math.lerp(hsv_red.y, full_hsv.y, t),
+        .z = rl.math.lerp(hsv_red.z, full_hsv.z, t),
+    };
 
     const rgb = rl.colorFromHSV(lerped_hsv.x, lerped_hsv.y, lerped_hsv.z);
     return rgb;
+}
+
+pub fn drawPlayerBars(panel_state: *const PanelState, player_state: *const player.PlayerState, head_position: rl.Vector2) !void {
+    if (!rl.isWindowFocused()) return;
+
+    const bar_size: rl.Vector2 = .init(150, 18);
+    const bar_spacing: f32 = 10;
+    const head_offset: f32 = 20;
+    const padding: f32 = 25;
+    const label_spacing: f32 = 20;
+    const font = panel_state.body_font.*;
+    const font_size: f32 = panel_state.body_font_size.*;
+    const font_spacing: f32 = panel_state.body_font_spacing.*;
+    const row_height = @max(font_size, bar_size.y);
+    const bars = [_]struct { name: [:0]const u8, progress: f32, full_hsv: rl.Vector3 }{
+        .{ .name = "Wellness", .progress = player_state.wellness, .full_hsv = .{ .x = 100, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Hunger", .progress = player_state.hunger, .full_hsv = .{ .x = 40, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Thirst", .progress = player_state.thirst, .full_hsv = .{ .x = 210, .y = 0.5, .z = 0.95 } },
+    };
+    var label_width: f32 = 0;
+    for (bars) |bar| {
+        label_width = @max(label_width, rl.measureTextEx(font, bar.name, font_size, font_spacing).x);
+    }
+    const panel_width = padding * 2 + label_width + label_spacing + bar_size.x;
+    const panel_height = padding * 2 + row_height * bars.len + bar_spacing * (bars.len - 1);
+    const panel_rect: rl.Rectangle = .init(
+        @round(head_position.x - panel_width / 2),
+        @round(head_position.y - head_offset - panel_height),
+        panel_width,
+        panel_height,
+    );
+    rl.drawRectangleRounded(panel_rect, 0.2, 6, .black);
+
+    for (bars, 0..) |bar, i| {
+        const row_y = panel_rect.y + padding + @as(f32, @floatFromInt(i)) * (row_height + bar_spacing);
+        rl.drawTextEx(font, bar.name, .init(panel_rect.x + padding, row_y), font_size, font_spacing, .ray_white);
+        drawStyledBar(
+            bar.progress,
+            .init(
+                panel_rect.x + padding + label_width + label_spacing,
+                @round(row_y + (row_height - bar_size.y) / 2),
+                bar_size.x,
+                bar_size.y,
+            ),
+            1.0,
+            computeBarColor(bar.progress, bar.full_hsv),
+        );
+    }
 }
 
 pub fn computeUiAlpha(
@@ -60,6 +117,7 @@ pub const PanelState = struct {
     body_font: *const rl.Font,
     body_font_size: *const f32,
     body_font_color: *const rl.Color,
+    accent_font_color: *const rl.Color,
     body_font_spacing: *const f32,
     time_passed: *f32,
     wellness: *f32,
@@ -86,7 +144,7 @@ pub fn drawGamePanel(state: *const PanelState) !void {
     if (rl.isWindowFocused()) {
         try drawTopBarBg(state);
     }
-    drawFuelBar(
+    drawStyledBar(
         state.fuel.*,
         .init(
             @as(f32, @floatFromInt(state.screen_width.*)) / 2 - state.fuel_bar_size.*.x / 2,
@@ -108,15 +166,15 @@ pub fn drawTopBarBg(state: *const PanelState) !void {
     rl.drawRectangle(0, 50, state.screen_width.*, 5, .dark_blue);
 }
 
-pub fn drawFuelBar(fuel: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
-    var display_fuel = std.math.clamp(fuel, 0.0, 1.0);
+pub fn drawStyledBar(progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
+    var display_progress = std.math.clamp(progress, 0.0, 1.0);
     const old_fill = rgui.getStyle(.slider, .base_color_pressed);
 
     rgui.setAlpha(alpha);
     rgui.setStyle(.slider, .base_color_pressed, rl.colorToInt(fill_color));
 
     rgui.lock();
-    _ = rgui.sliderBar(rect, null, null, &display_fuel, 0.0, 1.0);
+    _ = rgui.sliderBar(rect, null, null, &display_progress, 0.0, 1.0);
     rgui.unlock();
 
     rgui.setStyle(.slider, .base_color_pressed, old_fill);
@@ -220,7 +278,7 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         var item_cost_text_buf: [64]u8 = undefined;
         const item_cost_text = try std.mem.printSentinel(
             &item_cost_text_buf,
-            "Cost: {}",
+            "Cost: {} Empty Bullet Shells",
             .{selected_item.cost},
             0,
         );
@@ -248,7 +306,7 @@ pub fn drawShopInventory(state: *const PanelState) !void {
             0,
             state.body_font_size.*,
             state.body_font_spacing.*,
-            state.body_font_color.*,
+            state.accent_font_color.*,
         );
 
         drawTextPivoted(
@@ -300,7 +358,7 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
     const currency: usize = state.currency.*;
     const currency_text = try std.mem.printSentinel(
         &currency_text_buf,
-        "Currency: {}",
+        "Empty Bullet Shells: {}",
         .{currency},
         0,
     );
@@ -364,7 +422,7 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
         state.body_font_color.*,
     );
 
-    rl.drawFPS(@divTrunc(state.screen_width.*, 2) - 30, 32);
+    // rl.drawFPS(@divTrunc(state.screen_width.*, 2) - 30, 32);
 }
 
 pub fn drawTextPivoted(

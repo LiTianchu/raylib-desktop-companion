@@ -44,6 +44,16 @@ pub const PlayerState = struct {
             .currency = currency,
         };
     }
+
+    pub fn deplete(self: *Self, delta_time: f32) void {
+        const wellness_depletion_per_sec: f32 = 1.0 / (120.0 * 60.0);
+        const hunger_depletion_per_sec: f32 = 1.0 / (90.0 * 60.0);
+        const thirst_depletion_per_sec: f32 = 1.0 / (60.0 * 60.0);
+
+        self.wellness = std.math.clamp(self.wellness - wellness_depletion_per_sec * delta_time, 0.0, 1.0);
+        self.hunger = std.math.clamp(self.hunger - hunger_depletion_per_sec * delta_time, 0.0, 1.0);
+        self.thirst = std.math.clamp(self.thirst - thirst_depletion_per_sec * delta_time, 0.0, 1.0);
+    }
 };
 
 pub fn handlePickup(item_data: *const item.CollectibleItem, player_state: *PlayerState) void {

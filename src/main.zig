@@ -376,14 +376,15 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var fuel_bar_alpha: f32 = 1.0;
     var fuel_bar_fill_color: rl.Color = ui.computeFuelBarColor(vehicle.fuel.*);
-    const body_font_size: f32 = 38;
+    const body_font_size: f32 = 10 * scale;
     const body_font = try rl.loadFontEx(
         "assets/fonts/pixelify_sans/PixelifySans-VariableFont_wght.ttf",
         @intFromFloat(body_font_size),
         null,
     );
     const body_font_color: rl.Color = .ray_white;
-    const body_font_spacing: f32 = 2;
+    const accent_font_color: rl.Color = .init(150, 247, 239, 255);
+    const body_font_spacing: f32 = 0.4 * scale;
     const panel_state: ui.PanelState = .{
         .screen_width = &screen_width,
         .screen_height = &screen_height,
@@ -391,6 +392,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .body_font = &body_font,
         .body_font_size = &body_font_size,
         .body_font_color = &body_font_color,
+        .accent_font_color = &accent_font_color,
         .body_font_spacing = &body_font_spacing,
         .time_passed = &time_passed,
         .wellness = &player_state.wellness,
@@ -412,6 +414,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         // Variable update =================
         const delta_time = rl.getFrameTime();
         time_passed += delta_time;
+        player_state.deplete(delta_time);
         const key_down: bool = anyKeyDown();
         if (key_down and !was_key_down) {
             vehicle.addFuel(fuel_per_keystroke);
@@ -472,6 +475,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         for (draw_jobs.items) |job| {
             render.draw(&job);
         }
+
         rl.endTextureMode();
         // End render to Render Texture =======================
 
@@ -501,6 +505,10 @@ pub fn main(init: std.process.Init) anyerror!void {
             });
         }
         try ui.drawGamePanel(&panel_state);
+        try ui.drawPlayerBars(&panel_state, &player_state, .init(
+            player_char.position.x * scale,
+            (player_char.position.y - player_char_draw_job.rect.?.height) * scale,
+        ));
         // End actual draw ==================
     }
 }

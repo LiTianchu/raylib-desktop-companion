@@ -29,8 +29,8 @@ pub const ThirstRecover = struct {
     }
 
     pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
-        player_state.wellness += self.recover_amount;
-        player_state.wellness = std.math.clamp(player_state.wellness, 0.0, 1.0);
+        player_state.thirst += self.recover_amount;
+        player_state.thirst = std.math.clamp(player_state.thirst, 0.0, 1.0);
     }
 };
 
@@ -55,8 +55,8 @@ pub const HungerRecover = struct {
     }
 
     pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
-        player_state.wellness += self.recover_amount;
-        player_state.wellness = std.math.clamp(player_state.wellness, 0.0, 1.0);
+        player_state.hunger += self.recover_amount;
+        player_state.hunger = std.math.clamp(player_state.hunger, 0.0, 1.0);
     }
 };
 
