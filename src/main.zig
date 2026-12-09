@@ -8,11 +8,11 @@ const ui = @import("ui.zig");
 const helper = @import("helper.zig");
 const player = @import("player.zig");
 const item = @import("item.zig");
+const background_input = @import("background_input.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
 extern "user32" fn SystemParametersInfoW(action: c_uint, param: c_uint, pv: ?*anyopaque, ini: c_uint) callconv(.winapi) c_int;
-extern "user32" fn GetAsyncKeyState(vKey: c_int) callconv(.winapi) c_short;
 
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow
 const SPI_GETWORKAREA = 0x0030;
@@ -23,16 +23,6 @@ fn getWorkArea() ?WORKRECT {
         return null;
     }
     return wa;
-}
-
-fn anyKeyDown() bool {
-    var vk: c_int = 0x0;
-    while (vk < 0xFF) : (vk += 1) {
-        if (GetAsyncKeyState(vk) < 0) {
-            return true;
-        }
-    }
-    return false;
 }
 
 pub fn main(init: std.process.Init) anyerror!void {
@@ -92,7 +82,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     std.debug.print("Begin game loop...", .{});
     var was_key_down = false;
-    var prev_key_down_time: f32 = 0.0;
+    var prev_input_time: f32 = 0.0;
 
     // Loading and caching scene textures =======================
     var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
@@ -195,8 +185,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     }
     std.debug.print("Collectible Random Weight Cumsum Total: {}\n", .{collectible_weight_cumsum.last() orelse 0});
 
-    const min_collectible_spawn_distance = 50;
-    const max_collectible_spawn_distance = 100;
+    const min_collectible_spawn_distance = 200;
+    const max_collectible_spawn_distance = 400;
     const initial_collectible_spawn_distance =
         min_collectible_spawn_distance +
         rand.float(f32) * (max_collectible_spawn_distance - min_collectible_spawn_distance);
@@ -255,7 +245,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
     const fuel_reduce_speed: f32 = 0.03;
-    const fuel_per_keystroke: f32 = 0.025;
+    const fuel_per_input: f32 = 0.025;
     const max_speed_fuel_threshold: f32 = 0.25;
     const full_speed_move_cooldown: f32 = 0.0165; // 60fps
     const min_speed_move_cooldown: f32 = 0.16;
@@ -409,18 +399,21 @@ pub fn main(init: std.process.Init) anyerror!void {
     };
     // End initialize UI drawing =======================
 
+    var input_listener = try background_input.Listener.init();
+    defer input_listener.deinit();
+
     // Main game loop
     while (!rl.windowShouldClose()) { // Detect window close button or ESC key
         // Variable update =================
         const delta_time = rl.getFrameTime();
         time_passed += delta_time;
         player_state.deplete(delta_time);
-        const key_down: bool = anyKeyDown();
-        if (key_down and !was_key_down) {
-            vehicle.addFuel(fuel_per_keystroke);
-            prev_key_down_time = time_passed;
+        const input_activity = input_listener.poll(rl.getTime());
+        if (input_activity.triggered) {
+            vehicle.addFuel(fuel_per_input);
+            prev_input_time = time_passed;
         }
-        was_key_down = key_down;
+        was_key_down = input_activity.is_down;
 
         rl.updateMusicStream(music_track);
         if (vehicle.consumeFuel(delta_time)) {
@@ -454,7 +447,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         // Animation update
         try player_char.updateAnimation(delta_time);
 
-        fuel_bar_alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_key_down_time);
+        fuel_bar_alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_input_time);
         fuel_bar_fill_color = ui.computeFuelBarColor(vehicle.fuel.*);
 
         // Collect draw jobs and
