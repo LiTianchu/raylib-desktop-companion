@@ -125,6 +125,7 @@ pub fn drawShopInventory(state: *const PanelState) !void {
     var hover_cell: rl.Vector2 = .init(0, 0);
     const cells_x: usize = 3;
     const cells_y: usize = 5;
+    const cell_padding: f32 = 10;
     const shop_panel_offset: rl.Vector2 = .init(0, 55);
     const cell_size: f32 = 100;
     _ = rgui.grid(
@@ -133,14 +134,6 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         cell_size,
         1,
         &hover_cell,
-    );
-
-    var bottom_text_buf: [64]u8 = undefined;
-    const bottom_text = try std.mem.printSentinel(
-        &bottom_text_buf,
-        "Currently selected: ({}, {})",
-        .{ hover_cell.x, hover_cell.y },
-        0,
     );
 
     // inventory icons
@@ -156,24 +149,43 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         );
 
         const dst_rect: rl.Rectangle = .init(
-            @as(f32, @floatFromInt(x)) * cell_size + shop_panel_offset.x,
-            @as(f32, @floatFromInt(y)) * cell_size + shop_panel_offset.y,
-            cell_size,
-            cell_size,
+            @as(f32, @floatFromInt(x)) * cell_size + shop_panel_offset.x + cell_padding,
+            @as(f32, @floatFromInt(y)) * cell_size + shop_panel_offset.y + cell_padding,
+            cell_size - cell_padding * 2,
+            cell_size - cell_padding * 2,
         );
         rl.drawTexturePro(texture_res.texture, src_rect, dst_rect, rl.Vector2.zero(), 0, .white);
     }
 
-    drawTextPivoted(
-        state.body_font.*,
-        bottom_text,
-        Direction.top,
-        .init(500 / 2, 800 + 55 + 10),
-        0,
-        state.body_font_size.*,
-        state.body_font_spacing.*,
-        state.body_font_color.*,
-    );
+    const selected_item_index: isize = @as(isize, @intFromFloat(hover_cell.x)) +
+        @as(isize, @intFromFloat(hover_cell.y)) * cells_x;
+
+    if (selected_item_index >= 0 and
+        selected_item_index < state.inventory_items.items.len)
+    {
+        const index = @as(usize, @intCast(selected_item_index));
+        const selected_item = state.inventory_items.items[index];
+        var item_name_text_buf: [64]u8 = undefined;
+        const item_name_text = try std.mem.printSentinel(
+            &item_name_text_buf,
+            "Currently selected: {s}",
+            .{selected_item.name},
+            0,
+        );
+        drawTextPivoted(
+            state.body_font.*,
+            item_name_text,
+            Direction.top_left,
+            .init(
+                cell_size * cells_x + shop_panel_offset.x + 10,
+                shop_panel_offset.y + 10,
+            ),
+            0,
+            state.body_font_size.*,
+            state.body_font_spacing.*,
+            state.body_font_color.*,
+        );
+    }
 }
 
 pub fn drawStandaloneLabels(state: *const PanelState) !void {

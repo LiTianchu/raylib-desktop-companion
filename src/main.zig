@@ -255,7 +255,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
     const fuel_reduce_speed: f32 = 0.03;
-    const fuel_per_keystroke: f32 = 0.015;
+    const fuel_per_keystroke: f32 = 0.025;
     const max_speed_fuel_threshold: f32 = 0.25;
     const full_speed_move_cooldown: f32 = 0.0165; // 60fps
     const min_speed_move_cooldown: f32 = 0.16;

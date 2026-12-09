@@ -135,6 +135,9 @@ pub const InventoryItem = struct {
 
     pub fn deinit(self: *Self, gpa: std.mem.Allocator) void {
         self.effects.deinit(gpa);
+        gpa.free(self.desc);
+        gpa.free(self.name);
+        gpa.free(self.effect_desc);
     }
 
     pub fn fromJson(gpa: std.mem.Allocator, source: []const u8, texture_db: *const asset.TextureDatabase) !Self {
@@ -186,9 +189,9 @@ pub const InventoryItem = struct {
             texture_id,
             effect_list,
             definition.cost,
-            definition.name,
-            definition.desc,
-            definition.effect_desc,
+            try gpa.dupeSentinel(u8, definition.name, 0),
+            try gpa.dupeSentinel(u8, definition.desc, 0),
+            try gpa.dupeSentinel(u8, definition.effect_desc, 0),
         );
     }
 };
