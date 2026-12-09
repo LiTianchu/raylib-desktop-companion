@@ -136,6 +136,13 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         &hover_cell,
     );
 
+    const info_box_rect: rl.Rectangle = .init(
+        cells_x * cell_size + shop_panel_offset.x,
+        shop_panel_offset.y,
+        700,
+        400,
+    );
+
     // inventory icons
     for (state.inventory_items.items, 0..) |it, i| {
         const x = i % cells_x;
@@ -168,17 +175,96 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         var item_name_text_buf: [64]u8 = undefined;
         const item_name_text = try std.mem.printSentinel(
             &item_name_text_buf,
-            "Currently selected: {s}",
+            "{s}",
             .{selected_item.name},
             0,
         );
+
+        var item_desc_text_buf: [256]u8 = undefined;
+        const item_desc_text = try std.mem.printSentinel(
+            &item_desc_text_buf,
+            "Information: \n{s}",
+            .{selected_item.desc},
+            0,
+        );
+
+        var item_effect_desc_text_buf: [256]u8 = undefined;
+        const item_effect_desc_text = try std.mem.printSentinel(
+            &item_effect_desc_text_buf,
+            "Effect: \n{s}",
+            .{selected_item.effect_desc},
+            0,
+        );
+
+        var item_cost_text_buf: [64]u8 = undefined;
+        const item_cost_text = try std.mem.printSentinel(
+            &item_cost_text_buf,
+            "Cost: {}",
+            .{selected_item.cost},
+            0,
+        );
+
+        const texts = [_][:0]const u8{ item_name_text, item_desc_text, item_cost_text, item_effect_desc_text };
+        const longest_text_width: f32 = computeLongestTextWidth(&texts, state.body_font_size.*);
+
+        rl.drawRectangle(
+            @trunc(info_box_rect.x),
+            @trunc(info_box_rect.y),
+            @trunc(longest_text_width),
+            @trunc(info_box_rect.height),
+            .black,
+        );
+
+        const aligned_x = cell_size * cells_x + shop_panel_offset.x + 20;
         drawTextPivoted(
             state.body_font.*,
             item_name_text,
             Direction.top_left,
             .init(
-                cell_size * cells_x + shop_panel_offset.x + 10,
+                aligned_x,
                 shop_panel_offset.y + 10,
+            ),
+            0,
+            state.body_font_size.*,
+            state.body_font_spacing.*,
+            state.body_font_color.*,
+        );
+
+        drawTextPivoted(
+            state.body_font.*,
+            item_desc_text,
+            Direction.top_left,
+            .init(
+                aligned_x,
+                shop_panel_offset.y + 10 + 50,
+            ),
+            0,
+            state.body_font_size.*,
+            state.body_font_spacing.*,
+            state.body_font_color.*,
+        );
+
+        drawTextPivoted(
+            state.body_font.*,
+            item_effect_desc_text,
+            Direction.top_left,
+            .init(
+                aligned_x,
+                shop_panel_offset.y + 10 + 170,
+            ),
+            0,
+            state.body_font_size.*,
+            state.body_font_spacing.*,
+            state.body_font_color.*,
+        );
+
+        drawTextPivoted(
+            state.body_font.*,
+            item_cost_text,
+            Direction.top_left,
+            .init(
+                aligned_x,
+                shop_panel_offset.y + 10 + 300,
             ),
             0,
             state.body_font_size.*,
@@ -296,4 +382,15 @@ pub fn computePivotPosition(pivot: Direction, size: rl.Vector2) rl.Vector2 {
         Direction.bottom => .init(size.x / 2, size.y),
         Direction.bottom_right => .init(size.x, size.y),
     };
+}
+
+pub fn computeLongestTextWidth(texts: []const [:0]const u8, font_size: f32) f32 {
+    var width: f32 = 0;
+    for (texts) |txt| {
+        const measure: f32 = @floatFromInt(rl.measureText(txt, @trunc(font_size)));
+        if (measure > width and measure > 0) {
+            width = measure;
+        }
+    }
+    return width;
 }
