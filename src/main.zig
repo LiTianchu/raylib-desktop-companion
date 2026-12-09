@@ -41,7 +41,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
-    var player_state: player.PlayerState = .init(1.0, 1.0, 500);
+    var player_state: player.PlayerState = .init(1.0, 1.0, 5);
     var time_passed: f32 = 0.0;
 
     rl.setConfigFlags(.{
@@ -234,7 +234,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.x / 2.0,
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
-    const fuel_reduce_speed: f32 = 0.015;
+    const fuel_reduce_speed: f32 = 0.03;
     const fuel_per_keystroke: f32 = 0.015;
     const max_speed_fuel_threshold: f32 = 0.25;
     const full_speed_move_cooldown: f32 = 0.0165; // 60fps
@@ -346,7 +346,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // End initialize game world drawing =======================
 
     // Initialize UI Drawing ==========================
-    const fuel_bar_size: rl.Vector2 = .init(75, 6);
+    const fuel_bar_size: rl.Vector2 = .init(360, 25);
     const fuel_bar_fade_config: ui.UiFadeConfig = .{
         .fade_in_start_sec = 0.0,
         .fade_in_end_sec = 0.0,
@@ -354,6 +354,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fade_out_end_sec = 5.0,
     };
 
+    var fuel_bar_alpha: f32 = 1.0;
+    var fuel_bar_fill_color: rl.Color = ui.computeFuelBarColor(vehicle.fuel.*);
     const body_font_size: f32 = 38;
     const body_font = try rl.loadFontEx(
         "assets/fonts/pixelify_sans/PixelifySans-VariableFont_wght.ttf",
@@ -371,8 +373,13 @@ pub fn main(init: std.process.Init) anyerror!void {
         .body_font_color = &body_font_color,
         .body_font_spacing = &body_font_spacing,
         .wellness = &player_state.wellness,
+        .currency = &player_state.currency,
+        .fuel = &player_state.fuel,
+        .fuel_bar_alpha = &fuel_bar_alpha,
+        .fuel_bar_fill_color = &fuel_bar_fill_color,
+        .fuel_bar_size = &fuel_bar_size,
+        .fuel_bar_fade_config = &fuel_bar_fade_config,
     };
-
     // End initialize UI drawing =======================
 
     // Main game loop
@@ -422,6 +429,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         // Animation update
         try player_char.updateAnimation(delta_time);
 
+        fuel_bar_alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_key_down_time);
+        fuel_bar_fill_color = ui.computeFuelBarColor(vehicle.fuel.*);
+
         // Collect draw jobs and
         draw_jobs.clearRetainingCapacity();
         // all the blocks, all the items, and the vehicle + character
@@ -440,15 +450,6 @@ pub fn main(init: std.process.Init) anyerror!void {
         for (draw_jobs.items) |job| {
             render.draw(&job);
         }
-
-        const alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_key_down_time);
-        const fill_color = ui.computeFuelBarColor(vehicle.fuel.*);
-        ui.drawFuelBar(
-            vehicle.fuel,
-            .init(render_texture_size.x / 2 - fuel_bar_size.x / 2, 10, fuel_bar_size.x, fuel_bar_size.y),
-            alpha,
-            fill_color,
-        );
         rl.endTextureMode();
         // End render to Render Texture =======================
 
@@ -472,12 +473,12 @@ pub fn main(init: std.process.Init) anyerror!void {
             rl.clearWindowState(.{
                 .window_mouse_passthrough = true,
             });
-            try ui.drawGamePanel(panel_state);
         } else {
             rl.setWindowState(.{
                 .window_mouse_passthrough = true,
             });
         }
+        try ui.drawGamePanel(&panel_state);
         // End actual draw ==================
     }
 }

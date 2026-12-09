@@ -44,5 +44,5 @@ pub const PlayerState = struct {
 
 pub fn handlePickup(item_data: *const item.CollectibleItem, player_state: *PlayerState) void {
     item_data.effect.takeEffect(player_state);
-    std.debug.print("Item {} picked up, current wellness: {}\n", .{ item_data.item_id, player_state.wellness });
+    // std.debug.print("Item {} picked up, current wellness: {}\n", .{ item_data.item_id, player_state.wellness });
 }

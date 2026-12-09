@@ -245,7 +245,7 @@ pub const Scene = struct {
             recycled_entity.enabled = true;
             recycled_entity.entity_type = EntityType.collectible;
             recycled_entity.item_data = item_data;
-            std.debug.print("Recycled disabled entity for collectible: {}\n", .{recycled_entity.entity});
+            // std.debug.print("Recycled disabled entity for collectible: {}\n", .{recycled_entity.entity});
         } else {
             const spawned: SpawnedEntity = .init(
                 self.curr_entity_id,
