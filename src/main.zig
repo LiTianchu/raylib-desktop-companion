@@ -41,7 +41,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
-    var player_state: player.PlayerState = .init(1.0, 1.0);
+    var player_state: player.PlayerState = .init(1.0, 1.0, 500);
     var time_passed: f32 = 0.0;
 
     rl.setConfigFlags(.{
@@ -172,7 +172,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // End Build Random Weights Cumsum Array =========================
 
     // Initialize collectibles
-    var collectible_items: std.ArrayList(item.Item) = .empty;
+    var collectible_items: std.ArrayList(item.CollectibleItem) = .empty;
     defer collectible_items.deinit(gpa);
     try item.loadItemsFromFolder(gpa, &collectible_items, &asset_db.texture_db, "assets/collectibles/data");
 

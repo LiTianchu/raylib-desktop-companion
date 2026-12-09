@@ -31,16 +31,18 @@ pub const PlayerState = struct {
     const Self = @This();
     wellness: f32,
     fuel: f32,
+    currency: usize,
 
-    pub fn init(wellness: f32, fuel: f32) Self {
+    pub fn init(wellness: f32, fuel: f32, currency: usize) Self {
         return .{
             .wellness = wellness,
             .fuel = fuel,
+            .currency = currency,
         };
     }
 };
 
-pub fn handlePickup(item_data: *const item.Item, player_state: *PlayerState) void {
+pub fn handlePickup(item_data: *const item.CollectibleItem, player_state: *PlayerState) void {
     item_data.effect.takeEffect(player_state);
     std.debug.print("Item {} picked up, current wellness: {}\n", .{ item_data.item_id, player_state.wellness });
 }

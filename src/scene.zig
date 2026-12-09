@@ -130,7 +130,7 @@ pub const Scene = struct {
         texture_db: *const asset.TextureDatabase,
         object_texture_ids: *const std.ArrayList(res.TextureId),
         object_weight_cumsum: *const std.ArrayList(f32),
-        collectible_items: *const std.ArrayList(item.Item),
+        collectible_items: *const std.ArrayList(item.CollectibleItem),
         collectible_weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) anyerror!void {
@@ -214,7 +214,7 @@ pub const Scene = struct {
         self: *Self,
         rand: std.Random,
         texture_db: *const asset.TextureDatabase,
-        collectible_items: *const std.ArrayList(item.Item),
+        collectible_items: *const std.ArrayList(item.CollectibleItem),
         weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) !void {
@@ -333,7 +333,7 @@ pub const Scene = struct {
         self: *Self,
         collider: rl.Rectangle,
         player_state: *player.PlayerState,
-        comptime on_pickup: fn (item_data: *const item.Item, player_state: *player.PlayerState) void,
+        comptime on_pickup: fn (item_data: *const item.CollectibleItem, player_state: *player.PlayerState) void,
     ) !void {
         for (self.spawned_entities.items, 0..) |*e, i| {
             if (!e.enabled or e.entity_type != EntityType.collectible) {
@@ -397,7 +397,7 @@ pub const SpawnedEntity = struct {
     renderer: render.ImageRenderer,
     entity_type: EntityType,
     enabled: bool,
-    item_data: ?item.Item,
+    item_data: ?item.CollectibleItem,
 
     pub fn init(
         entity: res.Entity,
@@ -407,7 +407,7 @@ pub const SpawnedEntity = struct {
         renderer: render.ImageRenderer,
         entity_type: EntityType,
         enabled: bool,
-        item_data: ?item.Item,
+        item_data: ?item.CollectibleItem,
     ) Self {
         return .{
             .entity = entity,
