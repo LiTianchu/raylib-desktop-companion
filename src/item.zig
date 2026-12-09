@@ -3,7 +3,7 @@ const rl = @import("raylib");
 const asset = @import("asset.zig");
 const player = @import("player.zig");
 const res = @import("resource.zig");
-pub const ItemId = usize;
+pub const CollectibleItemId = usize;
 
 pub const CurrencyIncrease = struct {
     const Self = @This();
@@ -58,14 +58,16 @@ pub const ItemEffect = union(enum) {
     }
 };
 
+pub const InventoryItem = struct {};
+
 pub const CollectibleItem = struct {
     const Self = @This();
-    item_id: ItemId,
+    item_id: CollectibleItemId,
     texture_id: res.TextureId,
     effect: ItemEffect,
     random_weight: f32,
 
-    pub fn init(item_id: ItemId, texture_id: res.TextureId, effect: ItemEffect, random_weight: f32) Self {
+    pub fn init(item_id: CollectibleItemId, texture_id: res.TextureId, effect: ItemEffect, random_weight: f32) Self {
         return .{
             .item_id = item_id,
             .texture_id = texture_id,
@@ -76,7 +78,7 @@ pub const CollectibleItem = struct {
 
     pub fn fromJson(gpa: std.mem.Allocator, source: []const u8, texture_db: *const asset.TextureDatabase) !Self {
         const Definition = struct {
-            item_id: ItemId,
+            item_id: CollectibleItemId,
             texture_path: []const u8,
             effect: ItemEffect,
             random_weight: f32,
@@ -116,7 +118,7 @@ pub fn loadItemsFromFolder(
         defer rl.unloadFileText(source);
         const item_data = try CollectibleItem.fromJson(gpa, source, texture_db);
         for (result.items) |existing| {
-            if (existing.item_id == item_data.item_id) return error.DuplicateItemId;
+            if (existing.item_id == item_data.item_id) return error.DuplicateCollectibleItemId;
         }
         try result.append(gpa, item_data);
     }
