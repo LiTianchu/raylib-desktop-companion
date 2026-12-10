@@ -28,6 +28,7 @@ pub const Store = struct {
     pub fn init(gpa: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map) !Store {
         const base = environ.get("LOCALAPPDATA") orelse ".";
         const path = try std.fs.path.join(gpa, &.{ base, "AFTER", "saves" });
+        std.debug.print("Save path: {s}\n", .{path});
         defer gpa.free(path);
         return .{ .gpa = gpa, .io = io, .dir = try std.Io.Dir.cwd().createDirPathOpen(io, path, .{}) };
     }

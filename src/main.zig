@@ -419,9 +419,11 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
 
     const body_font_color: rl.Color = .ray_white;
+    const script_font_color: rl.Color = .init(28, 27, 27, 255);
     const accent_font_color: rl.Color = .init(150, 247, 239, 255);
     const danger_font_color: rl.Color = .init(198, 69, 69, 255);
     const info_font_color: rl.Color = .init(159, 187, 242, 255);
+    const paper_color: rl.Color = .init(249, 243, 219, 255);
 
     var mouse_pos: rl.Vector2 = .init(0, 0);
 
@@ -444,9 +446,11 @@ pub fn main(init: std.process.Init) anyerror!void {
         .script_font_size = &script_font_size,
         .script_font_spacing = &script_font_spacing,
         .body_font_color = &body_font_color,
+        .script_font_color = &script_font_color,
         .accent_font_color = &accent_font_color,
         .danger_font_color = &danger_font_color,
         .info_font_color = &info_font_color,
+        .paper_color = &paper_color,
         .time_passed = &time_passed,
         .happiness = &player_state.happiness,
         .hunger = &player_state.hunger,
@@ -594,6 +598,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             character_frame.height * scale,
         ));
         try ui.drawGamePanel(&panel_state, &player_state);
+        try ui.drawProductivityLabel(&panel_state, &player_state);
         try ui.drawPlayerBars(&panel_state, &player_state, .init(
             player_char.position.x * scale,
             (player_char.position.y - player_char_draw_job.rect.?.height) * scale,

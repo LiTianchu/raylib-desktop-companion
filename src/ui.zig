@@ -64,7 +64,13 @@ fn computeBarColor(progress: f32, full_hsv: rl.Vector3) rl.Color {
     return rgb;
 }
 
-pub fn drawPlayerBars(panel_state: *PanelState, player_state: *const player.PlayerState, head_position: rl.Vector2) !void {
+pub fn drawProductivityLabel(_: *PanelState, _: *const player.PlayerState) !void {}
+
+pub fn drawPlayerBars(
+    panel_state: *PanelState,
+    player_state: *const player.PlayerState,
+    head_position: rl.Vector2,
+) !void {
     if (!rl.isWindowFocused()) return;
 
     const bar_size: rl.Vector2 = .init(150, 18);
@@ -167,9 +173,11 @@ pub const PanelState = struct {
     script_font_size: *const f32,
     script_font_spacing: *const f32,
     body_font_color: *const rl.Color,
+    script_font_color: *const rl.Color,
     accent_font_color: *const rl.Color,
     danger_font_color: *const rl.Color,
     info_font_color: *const rl.Color,
+    paper_color: *const rl.Color,
     time_passed: *f32,
     happiness: *f32,
     hunger: *f32,
@@ -469,68 +477,183 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     const gap: f32 = 8;
     const list_x = screen_width - button_width - 20;
     const header_y: f32 = 65;
-    var status_buffer: [128]u8 = undefined;
-    const status = std.mem.printSentinel(&status_buffer, "Productivity: {d:.0}%\nStory progress: {d:.1}", .{
-        player_state.productivity() * 100, player_state.story_progress,
-    }, 0) catch unreachable;
-    rl.drawTextEx(state.body_font.*, status, .init(list_x, header_y), font_size, spacing, state.body_font_color.*);
+    const story_count_label_pos: rl.Vector2 = .init(@as(f32, @floatFromInt(state.screen_width.*)) - 10, 10);
 
-    const list_rect: rl.Rectangle = .init(list_x, header_y + font_size * 3, button_width, @max(1, screen_height - header_y - font_size * 3 - 70));
+    const list_rect: rl.Rectangle = .init(
+        list_x,
+        header_y + font_size * 3,
+        button_width,
+        @max(1, screen_height - header_y - font_size * 3 - 70),
+    );
+
     const content_height = @as(f32, @floatFromInt(player_state.unlocked_stories)) * (button_height + gap);
     const wheel = rl.getMouseWheelMove();
+
     if (rl.checkCollisionPointRec(state.mouse_pos.*, list_rect)) {
         state.story_list_scroll -= wheel * button_height;
     }
-    state.story_list_scroll = std.math.clamp(state.story_list_scroll, 0, @max(0, content_height - list_rect.height));
-    rl.beginScissorMode(@intFromFloat(list_rect.x), @intFromFloat(list_rect.y), @intFromFloat(list_rect.width), @intFromFloat(list_rect.height));
+
+    state.story_list_scroll = std.math.clamp(
+        state.story_list_scroll,
+        0,
+        @max(0, content_height - list_rect.height),
+    );
+
+    rl.beginScissorMode(
+        @intFromFloat(list_rect.x),
+        @intFromFloat(list_rect.y),
+        @intFromFloat(list_rect.width),
+        @intFromFloat(list_rect.height),
+    );
     var row: usize = 0;
+
     for (state.story_events.items, 0..) |event, index| {
-        if (player_state.story_progress < event.progress_required) continue;
+        if (player_state.story_progress < event.progress_required) {
+            continue;
+        }
+
         const rect: rl.Rectangle = .init(list_x, list_rect.y + @as(f32, @floatFromInt(row)) * (button_height + gap) - state.story_list_scroll, button_width, button_height);
         row += 1;
-        if (rect.y + rect.height <= list_rect.y or rect.y >= list_rect.y + list_rect.height) continue;
-        const hovered = rl.checkCollisionPointRec(state.mouse_pos.*, rect) and rl.checkCollisionPointRec(state.mouse_pos.*, list_rect);
+
+        if (rect.y + rect.height <= list_rect.y or rect.y >= list_rect.y + list_rect.height) {
+            continue;
+        }
+
+        const hovered = rl.checkCollisionPointRec(state.mouse_pos.*, rect) and
+            rl.checkCollisionPointRec(state.mouse_pos.*, list_rect);
+
         if (hovered and rl.isMouseButtonReleased(.left)) {
             state.selected_story = index;
             state.story_scroll = 0;
         }
+
         const selected = state.selected_story == index;
         rl.drawRectangleRec(rect, if (selected) .blue else if (hovered) .sky_blue else .black);
-        // Keep long event names inside their button.
+
         const name_width = rl.measureTextEx(state.body_font.*, event.name, font_size, spacing).x;
         const fit = @min(1, (button_width - 20) / @max(1, name_width));
-        drawTextPivoted(state.body_font.*, event.name, .center, .init(rect.x + rect.width / 2, rect.y + rect.height / 2), 0, font_size * fit, spacing * fit, state.body_font_color.*);
+        drawTextPivoted(
+            state.body_font.*,
+            event.name,
+            .center,
+            .init(rect.x + rect.width / 2, rect.y + rect.height / 2),
+            0,
+            font_size * fit,
+            spacing * fit,
+            state.body_font_color.*,
+        );
     }
-    if (row == 0) {
-        rl.drawTextEx(state.body_font.*, "No story events yet", .init(list_x, list_rect.y), font_size * 0.8, spacing, state.body_font_color.*);
-    }
+
     rl.endScissorMode();
+
+    // row = 0 means no story unlocked
+    if (row == 0) {
+        drawTextPivoted(
+            state.body_font.*,
+            "No chapters unlocked yet",
+            Direction.top_right,
+            story_count_label_pos,
+            0,
+            font_size,
+            spacing,
+            state.body_font_color.*,
+        );
+    } else {
+        var status_buffer: [128]u8 = undefined;
+        const status = std.mem.printSentinel(
+            &status_buffer,
+            "Unlocked notes: {}",
+            .{player_state.unlocked_stories},
+            0,
+        ) catch unreachable;
+
+        drawTextPivoted(
+            state.body_font.*,
+            status,
+            Direction.top_right,
+            story_count_label_pos,
+            0,
+            font_size,
+            spacing,
+            state.body_font_color.*,
+        );
+    }
 
     const selected_index = state.selected_story orelse return;
     const event = &state.story_events.items[selected_index];
-    const box: rl.Rectangle = .init(screen_width * 0.22, screen_height * 0.16, screen_width * 0.56, screen_height * 0.68);
+    const box: rl.Rectangle = .init(
+        screen_width * 0.3,
+        screen_height * 0.075,
+        screen_width * 0.4,
+        screen_height * 0.6,
+    );
     const padding = font_size;
     const text_width = box.width - padding * 2;
     const title_size = font_size * 1.5;
-    rl.drawRectangleRounded(box, 0.2, 6, .black);
-    const title_height = drawWrappedStoryText(state, event.name, .init(box.x + padding, box.y + padding), text_width, title_size, true);
-    const body: rl.Rectangle = .init(box.x + padding, box.y + padding + title_height + padding / 2, text_width, @max(1, box.height - padding * 3.5 - title_height));
+
+    rl.drawRectangleRounded(box, 0.05, 12, state.paper_color.*);
+
+    const title_height = drawWrappedStoryText(
+        state,
+        event.name,
+        .init(box.x + padding, box.y + padding),
+        text_width,
+        title_size,
+        true,
+    );
+    const body: rl.Rectangle = .init(
+        box.x + padding,
+        box.y + padding + title_height + padding / 2,
+        text_width,
+        @max(1, box.height - padding * 3.5 - title_height),
+    );
     var text_height: f32 = 0;
     for (event.paragraphs.items) |paragraph| {
-        text_height += drawWrappedStoryText(state, paragraph, .zero(), body.width, state.script_font_size.*, false) + padding / 2;
+        text_height += drawWrappedStoryText(
+            state,
+            paragraph,
+            .zero(),
+            body.width,
+            state.script_font_size.*,
+            false,
+        ) + padding / 2;
     }
+
     if (rl.checkCollisionPointRec(state.mouse_pos.*, body)) state.story_scroll -= wheel * state.script_font_size.* * 3;
     state.story_scroll = std.math.clamp(state.story_scroll, 0, @max(0, text_height - body.height));
     rl.beginScissorMode(@intFromFloat(body.x), @intFromFloat(body.y), @intFromFloat(body.width), @intFromFloat(body.height));
     var text_y = body.y - state.story_scroll;
     for (event.paragraphs.items) |paragraph| {
-        text_y += drawWrappedStoryText(state, paragraph, .init(body.x, text_y), body.width, state.script_font_size.*, true) + padding / 2;
+        text_y += drawWrappedStoryText(
+            state,
+            paragraph,
+            .init(body.x, text_y),
+            body.width,
+            state.script_font_size.*,
+            true,
+        ) + padding / 2;
     }
     rl.endScissorMode();
-    rl.drawTextEx(state.body_font.*, if (text_height > body.height) "X: Close | Scroll to read" else "X: Close", .init(box.x + padding, box.y + box.height - padding - font_size), font_size, spacing, state.body_font_color.*);
+    drawTextPivoted(
+        state.script_font.*,
+        if (text_height > body.height) "X: Close | Scroll to read" else "X: Close",
+        Direction.bottom_left,
+        .init(box.x + padding, box.y + box.height - padding - state.script_font_size.*),
+        0,
+        state.script_font_size.*,
+        state.script_font_spacing.*,
+        state.script_font_color.*,
+    );
 }
 
-fn drawWrappedStoryText(state: *const PanelState, text: []const u8, origin: rl.Vector2, width: f32, font_size: f32, draw: bool) f32 {
+fn drawWrappedStoryText(
+    state: *const PanelState,
+    text: []const u8,
+    origin: rl.Vector2,
+    width: f32,
+    font_size: f32,
+    draw: bool,
+) f32 {
     const line_height = font_size * 1.5;
     var x: f32 = 0;
     var y: f32 = 0;
@@ -562,7 +685,13 @@ fn drawWrappedStoryText(state: *const PanelState, text: []const u8, origin: rl.V
                     x = 0;
                     y += line_height;
                 }
-                if (draw) rl.drawTextCodepoint(state.script_font.*, std.unicode.utf8Decode(bytes) catch unreachable, .init(origin.x + x, origin.y + y), font_size, state.body_font_color.*);
+                if (draw) rl.drawTextCodepoint(
+                    state.script_font.*,
+                    std.unicode.utf8Decode(bytes) catch unreachable,
+                    .init(origin.x + x, origin.y + y),
+                    font_size,
+                    state.script_font_color.*,
+                );
                 x += advance;
             }
         }
@@ -574,7 +703,8 @@ fn storyGlyphWidth(state: *const PanelState, bytes: []const u8, font_size: f32) 
     var buffer: [5]u8 = undefined;
     @memcpy(buffer[0..bytes.len], bytes);
     buffer[bytes.len] = 0;
-    return rl.measureTextEx(state.script_font.*, buffer[0..bytes.len :0], font_size, 0).x + state.script_font_spacing.*;
+    return rl.measureTextEx(state.script_font.*, buffer[0..bytes.len :0], font_size, 0).x +
+        state.script_font_spacing.*;
 }
 
 pub fn drawStandaloneLabels(state: *PanelState) !void {
@@ -654,7 +784,6 @@ pub fn drawHoverText(state: *const PanelState) !void {
     if (!rl.isWindowFocused()) return;
 
     if (state.hover_text) |text| {
-        // Wrap into the left half of the footer, leaving room for the clock.
         const max_width = @max(1, @as(f32, @floatFromInt(state.halfScreenWidth())) - 40);
         var buffer: [1024]u8 = undefined;
         var length: usize = 0;

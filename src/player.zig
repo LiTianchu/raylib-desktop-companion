@@ -72,7 +72,6 @@ pub const PlayerState = struct {
     }
 
     pub fn advanceStory(self: *Self, delta_time: f32) void {
-        // One story point per second when all needs are full.
         const story_progress_per_sec: f32 = 1.0;
         self.story_progress += self.productivity() * story_progress_per_sec * delta_time;
     }
