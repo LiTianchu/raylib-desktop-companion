@@ -604,7 +604,6 @@ pub fn main(init: std.process.Init) anyerror!void {
             character_frame.height * scale,
         ));
         try ui.drawGamePanel(&panel_state, &player_state);
-        try ui.drawProductivityLabel(&panel_state, &player_state);
         try ui.drawPlayerBars(&panel_state, &player_state, .init(
             player_char.position.x * scale,
             (player_char.position.y - player_char_draw_job.rect.?.height) * scale,

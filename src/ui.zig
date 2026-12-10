@@ -64,7 +64,40 @@ fn computeBarColor(progress: f32, full_hsv: rl.Vector3) rl.Color {
     return rgb;
 }
 
-pub fn drawProductivityLabel(_: *PanelState, _: *const player.PlayerState) !void {}
+pub fn drawProductivityLabel(
+    panel_state: *PanelState,
+    player_state: *const player.PlayerState,
+    rect: rl.Rectangle,
+) !void {
+    const productivity: f32 = player_state.productivity();
+    const side_padding: f32 = 20;
+
+    rl.drawRectangleRounded(rect, 0.5, 6, .black);
+    drawTextPivoted(
+        panel_state.body_font.*,
+        "Productivity: ",
+        Direction.left,
+        .init(rect.x + side_padding, rect.y + rect.height / 2),
+        0,
+        panel_state.body_font_size.*,
+        panel_state.body_font_spacing.*,
+        panel_state.body_font_color.*,
+    );
+
+    var productivity_buf: [64]u8 = undefined;
+    const productivity_text = try std.mem.printSentinel(&productivity_buf, "{d:.1}%", .{productivity * 100}, 0);
+
+    drawTextPivoted(
+        panel_state.body_font.*,
+        productivity_text,
+        Direction.right,
+        .init(rect.x + rect.width - side_padding, rect.y + rect.height / 2),
+        0,
+        panel_state.body_font_size.*,
+        panel_state.body_font_spacing.*,
+        panel_state.info_font_color.*,
+    );
+}
 
 pub fn drawPlayerBars(
     panel_state: *PanelState,
@@ -100,6 +133,11 @@ pub fn drawPlayerBars(
         panel_width,
         panel_height,
     );
+
+    const prod_label_offset_y = 85;
+    const prod_label_height = 70;
+    const prod_label_rect: rl.Rectangle = .init(panel_rect.x, panel_rect.y - prod_label_offset_y, panel_rect.width, prod_label_height);
+    try drawProductivityLabel(panel_state, player_state, prod_label_rect);
     rl.drawRectangleRounded(panel_rect, 0.2, 6, .black);
     panel_state.hoverRegion("status_bars", panel_rect);
 
