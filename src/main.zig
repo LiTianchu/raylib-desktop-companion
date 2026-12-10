@@ -430,10 +430,12 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var hover_texts: std.StringHashMap([:0]const u8) = .init(gpa);
     defer hover_texts.deinit();
-    try hover_texts.put("currency_label", "Mysterious objects of the old world, can be used to exchange stuff.");
+    try hover_texts.put("currency_label", "Mysterious objects of the old world that can be found everywhere, used for exchanging.");
     try hover_texts.put("shop", "Some good stuff here for exchange.");
-    try hover_texts.put("fuel_bar", "The fuel of your vehicle, fill it by doing work with your PC!");
+    try hover_texts.put("fuel_bar", "The fuel of your vehicle, replenish it by doing work with your PC!");
     try hover_texts.put("status_bars", "The necessary statuses to keep yourself productive.");
+    try hover_texts.put("story_unlocked_label", "You are recording the story of the world.");
+    try hover_texts.put("story_unlocked_list", "You have some records to finish, more productivity equals faster writing!");
     try hover_texts.put("player_character", "Hey! that's yourself!");
     var panel_state: ui.PanelState = .{
         .screen_width = &screen_width,
@@ -607,8 +609,8 @@ pub fn main(init: std.process.Init) anyerror!void {
             player_char.position.x * scale,
             (player_char.position.y - player_char_draw_job.rect.?.height) * scale,
         ));
-        try ui.drawHoverText(&panel_state);
         ui.drawStoryPanel(&panel_state, &player_state);
+        try ui.drawHoverText(&panel_state);
         if (player_want_close) {
             ui.drawConfirmPanel(&panel_state, "Save & Exit?", closeApp, closeExitConfirmation);
         }

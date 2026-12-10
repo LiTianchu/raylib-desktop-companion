@@ -552,11 +552,21 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
 
     rl.endScissorMode();
 
+    const full_list_rect: rl.Rectangle = .init(
+        list_x,
+        header_y,
+        button_width,
+        @min(list_rect.height, @max(0, content_height - state.story_list_scroll - gap)),
+    );
+
+    state.hoverRegion("story_unlocked_list", full_list_rect);
     // row = 0 means no story unlocked
     if (row == 0) {
+        const text = "No record unlocked yet...";
+        const ts = rl.measureTextEx(state.body_font.*, text, font_size, spacing);
         drawTextPivoted(
             state.body_font.*,
-            "No chapters unlocked yet",
+            text,
             Direction.top_right,
             story_count_label_pos,
             0,
@@ -564,15 +574,17 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
             spacing,
             state.body_font_color.*,
         );
+        state.hoverRegion("story_unlocked_label", .init(story_count_label_pos.x - ts.x, story_count_label_pos.y, ts.x, ts.y));
     } else {
         var status_buffer: [128]u8 = undefined;
         const status = std.mem.printSentinel(
             &status_buffer,
-            "Unlocked notes: {}",
+            "Unlocked Records: {}",
             .{player_state.unlocked_stories},
             0,
         ) catch unreachable;
 
+        const ts = rl.measureTextEx(state.body_font.*, status, font_size, spacing);
         drawTextPivoted(
             state.body_font.*,
             status,
@@ -583,6 +595,8 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
             spacing,
             state.body_font_color.*,
         );
+
+        state.hoverRegion("story_unlocked_label", .init(story_count_label_pos.x - ts.x, story_count_label_pos.y, ts.x, ts.y));
     }
 
     const selected_index = state.selected_story orelse return;
@@ -830,7 +844,7 @@ pub fn drawHoverText(state: *const PanelState) !void {
 
     drawTextPivoted(
         state.body_font.*,
-        "Unfocus this APP to hide the Panels | Press ESC to exit",
+        "Unfocus this APP to hide the Panels!",
         Direction.bottom_left,
         helper.vector2FromInts(20, state.screen_height.* - 10),
         0,
