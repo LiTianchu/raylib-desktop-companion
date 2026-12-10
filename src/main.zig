@@ -409,6 +409,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const script_font_size: f32 = 9.3 * scale;
     const script_font_spacing: f32 = 0.4 * scale;
     const script_font = try rl.loadFontEx("assets/fonts/fuzzy_bubbles/FuzzyBubbles-Regular.ttf", @trunc(script_font_size), null);
+    const script_title_font = try rl.loadFontEx("assets/fonts/fuzzy_bubbles/FuzzyBubbles-Bold.ttf", @trunc(script_font_size * 1.25), null);
 
     const body_font_size: f32 = 10 * scale;
     const body_font_spacing: f32 = 0.4 * scale;
@@ -443,6 +444,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .body_font_size = &body_font_size,
         .body_font_spacing = &body_font_spacing,
         .script_font = &script_font,
+        .script_title_font = &script_title_font,
         .script_font_size = &script_font_size,
         .script_font_spacing = &script_font_spacing,
         .body_font_color = &body_font_color,

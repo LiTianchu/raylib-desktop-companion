@@ -170,6 +170,7 @@ pub const PanelState = struct {
     body_font_size: *const f32,
     body_font_spacing: *const f32,
     script_font: *const rl.Font,
+    script_title_font: *const rl.Font,
     script_font_size: *const f32,
     script_font_spacing: *const f32,
     body_font_color: *const rl.Color,
@@ -594,11 +595,12 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     );
     const padding = font_size;
     const text_width = box.width - padding * 2;
-    const title_size = font_size * 1.5;
+    const title_size = font_size * 1.25;
 
     rl.drawRectangleRounded(box, 0.05, 16, state.paper_color.*);
 
     const title_height = drawWrappedStoryText(
+        state.script_title_font.*,
         state,
         event.name,
         .init(box.x + padding, box.y + padding),
@@ -606,6 +608,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
         title_size,
         true,
     );
+
     const body: rl.Rectangle = .init(
         box.x + padding,
         box.y + padding + title_height + padding / 2,
@@ -615,6 +618,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     var text_height: f32 = 0;
     for (event.paragraphs.items) |paragraph| {
         text_height += drawWrappedStoryText(
+            state.script_font.*,
             state,
             paragraph,
             .zero(),
@@ -631,6 +635,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     var text_y = body.y - state.story_scroll;
     for (event.paragraphs.items) |paragraph| {
         text_y += drawWrappedStoryText(
+            state.script_font.*,
             state,
             paragraph,
             .init(body.x, text_y),
@@ -644,7 +649,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
 
     drawTextPivoted(
         state.script_font.*,
-        if (story_content_height > body.height) "X: Close | Scroll to read" else "X: Close",
+        if (story_content_height > body.height) "Press X to Close | Scroll to read" else "Press X to Close",
         Direction.bottom_left,
         .init(box.x + padding, box.y + box.height - padding / 2),
         0,
@@ -655,6 +660,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
 }
 
 fn drawWrappedStoryText(
+    font: rl.Font,
     state: *const PanelState,
     text: []const u8,
     origin: rl.Vector2,
@@ -694,7 +700,7 @@ fn drawWrappedStoryText(
                     y += line_height;
                 }
                 if (draw) rl.drawTextCodepoint(
-                    state.script_font.*,
+                    font,
                     std.unicode.utf8Decode(bytes) catch unreachable,
                     .init(origin.x + x, origin.y + y),
                     font_size,
