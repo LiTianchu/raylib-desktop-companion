@@ -105,6 +105,7 @@ pub const ItemEffect = union(enum) {
 
 pub const InventoryItem = struct {
     const Self = @This();
+    gpa: std.mem.Allocator,
     item_id: InventoryItemId,
     texture_id: res.TextureId,
     effects: std.ArrayList(ItemEffect),
@@ -114,6 +115,7 @@ pub const InventoryItem = struct {
     effect_desc: [:0]const u8,
 
     pub fn init(
+        gpa: std.mem.Allocator,
         item_id: InventoryItemId,
         texture_id: res.TextureId,
         effects: std.ArrayList(ItemEffect),
@@ -123,6 +125,7 @@ pub const InventoryItem = struct {
         effect_desc: [:0]const u8,
     ) Self {
         return .{
+            .gpa = gpa,
             .item_id = item_id,
             .texture_id = texture_id,
             .effects = effects,
@@ -133,11 +136,11 @@ pub const InventoryItem = struct {
         };
     }
 
-    pub fn deinit(self: *Self, gpa: std.mem.Allocator) void {
-        self.effects.deinit(gpa);
-        gpa.free(self.desc);
-        gpa.free(self.name);
-        gpa.free(self.effect_desc);
+    pub fn deinit(self: *Self) void {
+        self.effects.deinit(self.gpa);
+        self.gpa.free(self.desc);
+        self.gpa.free(self.name);
+        self.gpa.free(self.effect_desc);
     }
 
     pub fn fromJson(gpa: std.mem.Allocator, source: []const u8, texture_db: *const asset.TextureDatabase) !Self {
@@ -185,6 +188,7 @@ pub const InventoryItem = struct {
         }
 
         return .init(
+            gpa,
             definition.item_id,
             texture_id,
             effect_list,

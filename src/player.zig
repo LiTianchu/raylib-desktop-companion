@@ -34,14 +34,26 @@ pub const PlayerState = struct {
     thirst: f32,
     fuel: f32,
     currency: usize,
+    story_progress: f32,
+    unlocked_stories: usize,
 
-    pub fn init(wellness: f32, hunger: f32, thirst: f32, fuel: f32, currency: usize) Self {
+    pub fn init(
+        wellness: f32,
+        hunger: f32,
+        thirst: f32,
+        fuel: f32,
+        currency: usize,
+        story_progress: f32,
+        unlocked_stories: usize,
+    ) Self {
         return .{
             .wellness = wellness,
             .hunger = hunger,
             .thirst = thirst,
             .fuel = fuel,
             .currency = currency,
+            .story_progress = story_progress,
+            .unlocked_stories = unlocked_stories,
         };
     }
 

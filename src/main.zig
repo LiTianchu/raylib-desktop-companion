@@ -8,6 +8,7 @@ const ui = @import("ui.zig");
 const helper = @import("helper.zig");
 const player = @import("player.zig");
 const item = @import("item.zig");
+const story = @import("story.zig");
 const background_input = @import("background_input.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
@@ -43,7 +44,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const seed: usize = 69;
     var prng = std.Random.DefaultPrng.init(seed);
     const rand: std.Random = prng.random();
-    var player_state: player.PlayerState = .init(1.0, 1.0, 1.0, 1.0, 5);
+    var player_state: player.PlayerState = .init(1.0, 1.0, 1.0, 1.0, 5, 0, 0);
     var time_passed: f32 = 0.0;
 
     rl.setConfigFlags(.{
@@ -211,11 +212,21 @@ pub fn main(init: std.process.Init) anyerror!void {
     // deinit the allocated item effects
     defer {
         for (inventory_items.items) |*it| {
-            it.deinit(gpa);
+            it.deinit();
         }
     }
-
     // End initialize inventory ================
+
+    // Initialize story ===================
+    var story_events: std.ArrayList(story.StoryEvent) = .empty;
+    defer story_events.deinit(gpa);
+    try story.loadStoryEventsFromFolder(gpa, &story_events, "assets/story");
+    defer {
+        for (story_events.items) |*s| {
+            s.deinit();
+        }
+    }
+    // End initialize story
 
     // Initialize scene ============================
     const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
