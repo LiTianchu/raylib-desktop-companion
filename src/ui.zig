@@ -117,9 +117,9 @@ pub fn drawPlayerBars(
     const row_height = @max(font_size, bar_size.y);
     const preview = if (hoveredShopItem(panel_state)) |selected| previewItemEffects(selected, player_state.*) else player_state.*;
     const bars = [_]struct { name: [:0]const u8, progress: f32, preview: f32, full_hsv: rl.Vector3 }{
-        .{ .name = "Happiness", .progress = player_state.happiness, .preview = preview.happiness, .full_hsv = .{ .x = 100, .y = 0.5, .z = 0.95 } },
-        .{ .name = "Hunger", .progress = player_state.hunger, .preview = preview.hunger, .full_hsv = .{ .x = 40, .y = 0.5, .z = 0.95 } },
-        .{ .name = "Thirst", .progress = player_state.thirst, .preview = preview.thirst, .full_hsv = .{ .x = 210, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Happiness:", .progress = player_state.happiness, .preview = preview.happiness, .full_hsv = .{ .x = 100, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Hunger:", .progress = player_state.hunger, .preview = preview.hunger, .full_hsv = .{ .x = 40, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Thirst:", .progress = player_state.thirst, .preview = preview.thirst, .full_hsv = .{ .x = 210, .y = 0.5, .z = 0.95 } },
     };
     var label_width: f32 = 0;
     for (bars) |bar| {
