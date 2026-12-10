@@ -335,11 +335,12 @@ pub fn main(init: std.process.Init) anyerror!void {
         &parallax_weight_cumsum,
         layer3_z_order,
     ));
+
     // End initialize scene =======================
 
     // Vehicle Object and Player Object data ===================
     // Vehicle Object data
-    const move_speed: f32 = 240;
+    const move_speed: f32 = 120;
     const vehicle_y_offset: f32 = 2.5;
     const vehicle_position: rl.Vector2 = .init(
         render_texture_size.x / 2.0,
@@ -475,6 +476,8 @@ pub fn main(init: std.process.Init) anyerror!void {
             .collectible_z_order = collectible_z_order,
         },
     );
+
+    try scene.preSpawn(rand, &asset_db.texture_db);
     // End initialize game world drawing =======================
 
     // Initialize UI Drawing ==========================
@@ -650,7 +653,12 @@ pub fn main(init: std.process.Init) anyerror!void {
         draw_jobs.clearRetainingCapacity();
         // all the blocks, all the items, and the vehicle(3) + character(1)
         try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 4);
-        try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db, block_z_order, movement_clock.stepProgress());
+        try scene.collectDrawJobsAssumeCapacity(
+            &draw_jobs,
+            &asset_db.texture_db,
+            block_z_order,
+            movement_clock.stepProgress(),
+        );
         const vehicle_draw_jobs: [3]render.DrawJob = try vehicle.drawJobs(&asset_db.texture_db, vehicle_z_order);
         const player_char_draw_job = try player_char.frameDrawJob(&asset_db.texture_db, player_char_z_order);
         draw_jobs.appendAssumeCapacity(vehicle_draw_jobs[0]);

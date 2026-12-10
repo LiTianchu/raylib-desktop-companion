@@ -302,6 +302,21 @@ pub const Scene = struct {
         }
     }
 
+    pub fn preSpawn(self: *Self, rand: std.Random, texture_db: *const asset.TextureDatabase) !void {
+        for (self.parallax_layers.items, 0..) |*lyr, i| {
+            std.debug.print("Pre-spawning parallax layer: {}\n", .{i + 1});
+            try lyr.preSpawn(
+                self.gpa,
+                rand,
+                &self.spawned_entities,
+                &self.disabled_entities,
+                texture_db,
+                &self.curr_entity_id,
+                &self.scene_blocks,
+                self.horizon_y,
+            );
+        }
+    }
     fn spawnDecorations(
         self: *Self,
         rand: std.Random,
@@ -504,7 +519,38 @@ pub const ParallaxLayer = struct {
         };
     }
 
-    pub fn preSpawn() void {}
+    pub fn preSpawn(
+        self: *Self,
+        gpa: std.mem.Allocator,
+        rand: std.Random,
+        spawned_entities: *std.ArrayList(SpawnedEntity),
+        disabled_entities: *std.Deque(usize),
+        texture_db: *const asset.TextureDatabase,
+        curr_entity_id: *usize,
+        scene_blocks: *const std.Deque(SceneBlock),
+        horizon_y: f32,
+    ) !void {
+        var total_width: f32 = 0;
+        for (0..scene_blocks.len) |i| {
+            const blk: *SceneBlock = scene_blocks.atPtr(i);
+            total_width += blk.size.x;
+        }
+
+        var curr_x: f32 = helper.randf_range(rand, self.min_spawn_distance, self.max_spawn_distance);
+        while (curr_x < total_width) {
+            const spawn_position: rl.Vector2 = .init(curr_x, horizon_y);
+            curr_x += helper.randf_range(rand, self.min_spawn_distance, self.max_spawn_distance);
+            try self.spawnAt(
+                gpa,
+                rand,
+                spawn_position,
+                spawned_entities,
+                disabled_entities,
+                texture_db,
+                curr_entity_id,
+            );
+        }
+    }
 
     pub fn move(
         self: *Self,
@@ -543,15 +589,54 @@ pub const ParallaxLayer = struct {
         scene_blocks: *const std.Deque(SceneBlock),
         horizon_y: f32,
     ) !void {
-        const rand_val: f32 = helper.randf_range(rand, 0, self.weight_cumsum.last() orelse 0);
-        const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, self.weight_cumsum);
-        const texture_id = self.texture_ids.items[rand_index];
-
         const last_scene_block: SceneBlock = scene_blocks.back() orelse unreachable;
         const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x;
         const spawn_position_y: f32 = horizon_y;
         const spawn_position: rl.Vector2 = .init(spawn_position_x, spawn_position_y);
+        try self.spawnAt(
+            gpa,
+            rand,
+            spawn_position,
+            spawned_entities,
+            disabled_entities,
+            texture_db,
+            curr_entity_id,
+        );
+    }
+    fn spawnAt(
+        self: *Self,
+        gpa: std.mem.Allocator,
+        rand: std.Random,
+        spawn_position: rl.Vector2,
+        spawned_entities: *std.ArrayList(SpawnedEntity),
+        disabled_entities: *std.Deque(usize),
+        texture_db: *const asset.TextureDatabase,
+        curr_entity_id: *usize,
+    ) !void {
+        const rand_val: f32 = helper.randf_range(rand, 0, self.weight_cumsum.last() orelse 0);
+        const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, self.weight_cumsum);
+        const texture_id = self.texture_ids.items[rand_index];
+        try self.place(
+            gpa,
+            spawned_entities,
+            disabled_entities,
+            texture_db,
+            curr_entity_id,
+            texture_id,
+            spawn_position,
+        );
+    }
 
+    fn place(
+        self: *Self,
+        gpa: std.mem.Allocator,
+        spawned_entities: *std.ArrayList(SpawnedEntity),
+        disabled_entities: *std.Deque(usize),
+        texture_db: *const asset.TextureDatabase,
+        curr_entity_id: *usize,
+        texture_id: res.TextureId,
+        spawn_position: rl.Vector2,
+    ) !void {
         const texture_res = texture_db.map.get(texture_id) orelse unreachable;
         const texture_size: rl.Vector2 = .init(
             @floatFromInt(texture_res.texture.width),
