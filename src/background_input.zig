@@ -103,8 +103,6 @@ const Pending = struct {
     }
 
     fn releaseMissingKeys(self: *Pending, down: *const [key_count]bool) void {
-        // Polling may recover a missed release, but must never invent a press.
-        // IME, reserved codes, or stale OS states must not start held rewards.
         for (&self.down, down) |*tracked, current| {
             tracked.* = tracked.* and current;
         }

@@ -434,7 +434,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var hover_texts: std.StringHashMap([:0]const u8) = .init(gpa);
     defer hover_texts.deinit();
-    try hover_texts.put("currency_label", "Mysterious objects of the old world that can be found everywhere, used for exchanging goods.");
+    try hover_texts.put("currency_label", "Mysterious objects of the old world, found everywhere, used for exchanging.");
     try hover_texts.put("shop", "Some good stuff here for exchange.");
     try hover_texts.put("fuel_bar", "The fuel of your vehicle, replenish it by doing work with your PC!");
     try hover_texts.put("status_bars", "The necessary statuses to keep yourself productive.");

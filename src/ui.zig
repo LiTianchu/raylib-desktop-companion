@@ -261,7 +261,7 @@ pub fn drawGamePanel(state: *PanelState, player_state: *player.PlayerState) !voi
     }
     const fuel_rect: rl.Rectangle = .init(
         @as(f32, @floatFromInt(state.screen_width.*)) / 2 - state.fuel_bar_size.*.x / 2,
-        15,
+        @as(f32, @floatFromInt(state.screen_height.*)) - 15 - state.fuel_bar_size.*.y,
         state.fuel_bar_size.*.x,
         state.fuel_bar_size.*.y,
     );
@@ -663,7 +663,7 @@ fn drawEventPagePanel(state: *PanelState, event: *const story.StoryEvent, wheel:
     const font_size = state.body_font_size.*;
     const box: rl.Rectangle = .init(
         screen_width * 0.3,
-        screen_height * 0.075,
+        75,
         screen_width * 0.4,
         screen_height * 0.6,
     );
@@ -813,6 +813,7 @@ fn drawWrappedStoryText(
             var word_width: f32 = 0;
             while (measure.nextCodepointSlice()) |bytes| word_width += storyGlyphWidth(state, bytes, font_size);
             const space_width = storyGlyphWidth(state, " ", font_size);
+            // check if the whole word fits in current line, if not, move it to next line
             if (x > 0) {
                 if (x + space_width + word_width > width) {
                     x = 0;
@@ -822,6 +823,8 @@ fn drawWrappedStoryText(
             var codepoints = view.iterator();
             while (codepoints.nextCodepointSlice()) |bytes| {
                 const advance = storyGlyphWidth(state, bytes, font_size);
+                // check if the current glyph fits current line, if not, move it to next line
+                // only matter when the word is longer than the total width of the textbox
                 if (x > 0 and x + advance > width) {
                     x = 0;
                     y += line_height;
