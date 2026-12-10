@@ -42,14 +42,14 @@ pub const TextureDatabase = struct {
         self.already_loaded.deinit();
     }
 
-    pub fn getOrLoadTexturesByPaths(self: *Self, gpa: std.mem.Allocator, result: *std.ArrayList(res.TextureId), paths: *const std.ArrayList([:0]const u8), pivot: Pivot) anyerror!void {
+    pub fn getOrLoadTexturesByPaths(self: *Self, gpa: std.mem.Allocator, result: *std.ArrayList(res.TextureId), paths: *const std.ArrayList([:0]const u8), pivot: Pivot, tex_filter: rl.TextureFilter) anyerror!void {
         for (paths.items) |p| {
-            const texture_id: res.TextureId = try self.getOrLoadTextureByPath(p, pivot);
+            const texture_id: res.TextureId = try self.getOrLoadTextureByPath(p, pivot, tex_filter);
             try result.append(gpa, texture_id);
         }
     }
 
-    pub fn getOrLoadTextureByPath(self: *Self, path: [:0]const u8, pivot: Pivot) anyerror!usize {
+    pub fn getOrLoadTextureByPath(self: *Self, path: [:0]const u8, pivot: Pivot, tex_filter: rl.TextureFilter) anyerror!usize {
         if (self.already_loaded.contains(path)) {
             return self.already_loaded.get(path) orelse return error.NotFound;
         }
@@ -62,7 +62,7 @@ pub const TextureDatabase = struct {
         errdefer _ = self.map.remove(id);
         try self.already_loaded.put(path, id);
 
-        rl.setTextureFilter(texture, .point); // no anti-aliasing
+        rl.setTextureFilter(texture, tex_filter); // no anti-aliasing
         self.next_id += 1;
         return id;
     }

@@ -118,16 +118,19 @@ pub fn main(init: std.process.Init) anyerror!void {
     var block_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var collectible_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var inventory_texture_paths: std.ArrayList([:0]const u8) = .empty;
+    var story_illustration_texture_paths: std.ArrayList([:0]const u8) = .empty;
 
     defer asset.freeFileList(gpa, &object_texture_paths);
     defer asset.freeFileList(gpa, &block_texture_paths);
     defer asset.freeFileList(gpa, &collectible_texture_paths);
     defer asset.freeFileList(gpa, &inventory_texture_paths);
+    defer asset.freeFileList(gpa, &story_illustration_texture_paths);
 
     try asset.getFileListFromFolder(gpa, &object_texture_paths, "assets/objects", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &block_texture_paths, "assets/blocks", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &collectible_texture_paths, "assets/collectibles", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &inventory_texture_paths, "assets/inventory", ".png;.jpg", true);
+    try asset.getFileListFromFolder(gpa, &story_illustration_texture_paths, "assets/story/illustrations", ".png;.jpg", true);
 
     var asset_db = asset.AssetDatabase.init(asset.TextureDatabase.init(gpa));
     defer asset_db.deinit();
@@ -142,6 +145,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         &object_texture_ids,
         &object_texture_paths,
         asset.Pivot.bottom_center,
+        .point,
     );
 
     try asset_db.texture_db.getOrLoadTexturesByPaths(
@@ -149,24 +153,20 @@ pub fn main(init: std.process.Init) anyerror!void {
         &block_texture_ids,
         &block_texture_paths,
         asset.Pivot.top_left,
+        .point,
     );
 
     for (collectible_texture_paths.items) |path| {
-        _ = try asset_db.texture_db.getOrLoadTextureByPath(path, asset.Pivot.bottom_center);
+        _ = try asset_db.texture_db.getOrLoadTextureByPath(path, asset.Pivot.bottom_center, .point);
     }
 
     for (inventory_texture_paths.items) |path| {
-        _ = try asset_db.texture_db.getOrLoadTextureByPath(path, asset.Pivot.top_left);
+        _ = try asset_db.texture_db.getOrLoadTextureByPath(path, asset.Pivot.top_left, .point);
     }
 
-    for (object_texture_ids.items) |i| {
-        std.debug.print("Object texture cached, cache id: {}\n", .{i});
+    for (story_illustration_texture_paths.items) |path| {
+        _ = try asset_db.texture_db.getOrLoadTextureByPath(path, asset.Pivot.top_left, .bilinear);
     }
-
-    for (block_texture_ids.items) |i| {
-        std.debug.print("Block texture cached, cache id: {}\n", .{i});
-    }
-
     // End loading and caching scene textures =======================
 
     // Build Random Weights Cumsum Array =========================
@@ -236,7 +236,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Initialize story ===================
     var story_events: std.ArrayList(story.StoryEvent) = .empty;
     defer story_events.deinit(gpa);
-    try story.loadStoryEventsFromFolder(gpa, &story_events, "assets/story");
+    try story.loadStoryEventsFromFolder(gpa, &story_events, "assets/story", &asset_db.texture_db);
     defer {
         for (story_events.items) |*s| {
             s.deinit();
@@ -292,6 +292,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
         "assets/vehicle/car.png",
         asset.Pivot.bottom_center,
+        .point,
     );
     const vehicle_texture_res: *asset.TextureResource = try asset_db.texture_db.getTextureById(vehicle_texture_id);
     const vehicle_size: rl.Vector2 = .init(
@@ -303,6 +304,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const player_char_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
         "assets/character/character_sheet_idle.png",
         asset.Pivot.bottom_center,
+        .point,
     );
     const player_ground_offset: f32 = 15;
     const player_position: rl.Vector2 = .init(

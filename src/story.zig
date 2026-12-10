@@ -2,6 +2,7 @@ const std = @import("std");
 const asset = @import("asset.zig");
 const rl = @import("raylib");
 const player = @import("player.zig");
+const res = @import("resource.zig");
 
 pub const StoryEvent = struct {
     const Self = @This();
@@ -10,14 +11,16 @@ pub const StoryEvent = struct {
     name: [:0]const u8,
     paragraphs: std.ArrayList([:0]const u8),
     progress_required: f32,
+    texture_id: res.TextureId,
 
-    pub fn init(gpa: std.mem.Allocator, story_event_id: usize, name: [:0]const u8, progress_required: f32) Self {
+    pub fn init(gpa: std.mem.Allocator, story_event_id: usize, name: [:0]const u8, progress_required: f32, texture_id: usize) Self {
         return .{
             .gpa = gpa,
             .story_event_id = story_event_id,
             .name = name,
             .paragraphs = .empty,
             .progress_required = progress_required,
+            .texture_id = texture_id,
         };
     }
 
@@ -36,8 +39,15 @@ pub const StoryEvent = struct {
     pub fn fromJson(
         gpa: std.mem.Allocator,
         source: []const u8,
+        texture_db: *const asset.TextureDatabase,
     ) !Self {
-        const Definition = struct { story_event_id: usize, name: [:0]const u8, paragraphs: [][:0]const u8, progress_required: f32 };
+        const Definition = struct {
+            story_event_id: usize,
+            name: [:0]const u8,
+            paragraphs: [][:0]const u8,
+            progress_required: f32,
+            texture_path: [:0]const u8,
+        };
 
         const parsed = try std.json.parseFromSlice(Definition, gpa, source, .{});
         defer parsed.deinit();
@@ -52,13 +62,16 @@ pub const StoryEvent = struct {
             definition.story_event_id,
             try gpa.dupeSentinel(u8, definition.name, 0),
             definition.progress_required,
+            texture_db.already_loaded.get(definition.texture_path) orelse return error.StoryEventIllustrationNotLoaded,
         );
         errdefer event.deinit();
+
         for (definition.paragraphs) |para| {
             const text = try gpa.dupeSentinel(u8, para, 0);
             errdefer gpa.free(text);
             try event.addParagraph(text);
         }
+
         return event;
     }
 };
@@ -67,6 +80,7 @@ pub fn loadStoryEventsFromFolder(
     gpa: std.mem.Allocator,
     result: *std.ArrayList(StoryEvent),
     folder_path: [:0]const u8,
+    texture_db: *const asset.TextureDatabase,
 ) !void {
     var paths: std.ArrayList([:0]const u8) = .empty;
     defer asset.freeFileList(gpa, &paths);
@@ -81,7 +95,7 @@ pub fn loadStoryEventsFromFolder(
     for (paths.items) |path| {
         const source = rl.loadFileText(path);
         defer rl.unloadFileText(source);
-        var story_data = try StoryEvent.fromJson(gpa, source);
+        var story_data = try StoryEvent.fromJson(gpa, source, texture_db);
         errdefer story_data.deinit();
         try result.append(gpa, story_data);
     }

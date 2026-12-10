@@ -654,6 +654,13 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
 
     const selected_index = state.selected_story orelse return;
     const event = &state.story_events.items[selected_index];
+    drawEventPagePanel(state, event, wheel);
+}
+
+fn drawEventPagePanel(state: *PanelState, event: *const story.StoryEvent, wheel: f32) void {
+    const screen_width: f32 = @floatFromInt(state.screen_width.*);
+    const screen_height: f32 = @floatFromInt(state.screen_height.*);
+    const font_size = state.body_font_size.*;
     const box: rl.Rectangle = .init(
         screen_width * 0.3,
         screen_height * 0.075,
@@ -663,7 +670,6 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     const padding = font_size;
     const text_width = box.width - padding * 2;
     const title_size = font_size * 1.25;
-
     rl.drawRectangleRounded(box, 0.05, 16, state.paper_color.*);
 
     const title_height = drawWrappedStoryText(
@@ -695,10 +701,18 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
         ) + padding / 2;
     }
 
-    const story_content_height = text_height + padding / 2;
-    if (rl.checkCollisionPointRec(state.mouse_pos.*, body)) state.story_scroll -= wheel * state.script_font_size.* * 3;
+    const illustration_res: *asset.TextureResource = state.texture_db.getTextureById(event.texture_id) catch unreachable;
+    const illus_height: f32 = @floatFromInt(illustration_res.texture.height);
+    const story_content_height = text_height + padding + illus_height;
+
+    if (rl.checkCollisionPointRec(state.mouse_pos.*, body)) {
+        state.story_scroll -= wheel * state.script_font_size.* * 3;
+    }
+
     state.story_scroll = std.math.clamp(state.story_scroll, 0, @max(0, story_content_height - body.height));
+
     rl.beginScissorMode(@intFromFloat(body.x), @intFromFloat(body.y), @intFromFloat(body.width), @intFromFloat(body.height));
+    // draw paragraphs
     var text_y = body.y - state.story_scroll;
     for (event.paragraphs.items) |paragraph| {
         text_y += drawWrappedStoryText(
@@ -712,6 +726,20 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
         ) + padding / 2;
     }
     rl.drawLineDashed(.init(body.x, text_y), .init(body.x + body.width, text_y), 6, 3, state.script_font_color.*);
+    // draw image
+
+    const illus_src: rl.Rectangle = .init(0, 0, text_width, illus_height);
+    const illus_dst: rl.Rectangle = .init(body.x, text_y + padding / 2, text_width, illus_height);
+    rl.drawTexturePro(
+        illustration_res.texture,
+        illus_src,
+        illus_dst,
+        .zero(),
+        0,
+        .white,
+    );
+    const illus_bottom_y = text_y + padding / 2 + illus_height;
+    rl.drawLineDashed(.init(body.x, illus_bottom_y), .init(body.x + body.width, illus_bottom_y), 6, 3, state.script_font_color.*);
     rl.endScissorMode();
 
     drawTextPivoted(
