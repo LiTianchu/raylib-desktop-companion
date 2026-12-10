@@ -5,18 +5,23 @@ const rl = @import("raylib");
 pub const StoryEvent = struct {
     const Self = @This();
     gpa: std.mem.Allocator,
+    story_event_id: usize,
+    name: [:0]const u8,
     paragraphs: std.ArrayList([:0]const u8),
     progress_required: f32,
 
-    pub fn init(gpa: std.mem.Allocator, progress_required: f32) Self {
+    pub fn init(gpa: std.mem.Allocator, story_event_id: usize, name: [:0]const u8, progress_required: f32) Self {
         return .{
             .gpa = gpa,
+            .story_event_id = story_event_id,
+            .name = name,
             .paragraphs = .empty,
             .progress_required = progress_required,
         };
     }
 
     pub fn deinit(self: *Self) void {
+        self.gpa.free(self.name);
         for (self.paragraphs.items) |p| {
             self.gpa.free(p);
         }
@@ -31,7 +36,7 @@ pub const StoryEvent = struct {
         gpa: std.mem.Allocator,
         source: []const u8,
     ) !Self {
-        const Definition = struct { paragraphs: [][:0]const u8, progress_required: f32 };
+        const Definition = struct { story_event_id: usize, name: [:0]const u8, paragraphs: [][:0]const u8, progress_required: f32 };
 
         const parsed = try std.json.parseFromSlice(Definition, gpa, source, .{});
         defer parsed.deinit();
@@ -43,10 +48,15 @@ pub const StoryEvent = struct {
 
         var event: StoryEvent = .init(
             gpa,
+            definition.story_event_id,
+            try gpa.dupeSentinel(u8, definition.name, 0),
             definition.progress_required,
         );
+        errdefer event.deinit();
         for (definition.paragraphs) |para| {
-            try event.addParagraph(try gpa.dupeSentinel(u8, para, 0));
+            const text = try gpa.dupeSentinel(u8, para, 0);
+            errdefer gpa.free(text);
+            try event.addParagraph(text);
         }
         return event;
     }
@@ -63,11 +73,28 @@ pub fn loadStoryEventsFromFolder(
     if (paths.items.len == 0) return error.NoStoryEventDefinitions;
 
     const original_len = result.items.len;
-    errdefer result.shrinkRetainingCapacity(original_len);
+    errdefer {
+        for (result.items[original_len..]) |*event| event.deinit();
+        result.shrinkRetainingCapacity(original_len);
+    }
     for (paths.items) |path| {
         const source = rl.loadFileText(path);
         defer rl.unloadFileText(source);
-        const story_data = try StoryEvent.fromJson(gpa, source);
+        var story_data = try StoryEvent.fromJson(gpa, source);
+        errdefer story_data.deinit();
         try result.append(gpa, story_data);
     }
+    std.mem.sort(StoryEvent, result.items, {}, struct {
+        fn lessThan(_: void, a: StoryEvent, b: StoryEvent) bool {
+            return a.story_event_id < b.story_event_id;
+        }
+    }.lessThan);
+}
+
+pub fn unlockedEventCount(events: []const StoryEvent, progress: f32) usize {
+    var count: usize = 0;
+    for (events) |event| {
+        if (progress >= event.progress_required) count += 1;
+    }
+    return count;
 }

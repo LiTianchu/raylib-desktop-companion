@@ -9,6 +9,7 @@ const helper = @import("helper.zig");
 const player = @import("player.zig");
 const item = @import("item.zig");
 const story = @import("story.zig");
+const save = @import("save.zig");
 const background_input = @import("background_input.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
@@ -46,6 +47,21 @@ pub fn main(init: std.process.Init) anyerror!void {
     const rand: std.Random = prng.random();
     var player_state: player.PlayerState = .init(1.0, 1.0, 1.0, 1.0, 5, 0, 0);
     var time_passed: f32 = 0.0;
+    var save_store: ?save.Store = save.Store.init(gpa, init.io, init.environ_map) catch |err| blk: {
+        std.log.warn("Could not open save folder: {s}", .{@errorName(err)});
+        break :blk null;
+    };
+    defer if (save_store) |*store| store.deinit();
+    if (save_store) |*store| {
+        if (store.load() catch |err| blk: {
+            std.log.warn("Could not restore save: {s}", .{@errorName(err)});
+            break :blk null;
+        }) |snapshot| {
+            player_state = snapshot.player_state;
+            time_passed = snapshot.time_passed;
+        }
+    }
+    var time_since_save: f32 = 0;
 
     rl.setConfigFlags(.{
         .window_transparent = true,
@@ -227,6 +243,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
     }
     // End initialize story
+    player_state.unlocked_stories = story.unlockedEventCount(story_events.items, player_state.story_progress);
 
     // Initialize scene ============================
     const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
@@ -410,7 +427,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var hover_texts: std.StringHashMap([:0]const u8) = .init(gpa);
     defer hover_texts.deinit();
-    try hover_texts.put("currency_label", "Mysterious object of the old world, can be used to exchange stuff.");
+    try hover_texts.put("currency_label", "Mysterious objects of the old world, can be used to exchange stuff.");
     try hover_texts.put("shop", "Some good stuff here for exchange.");
     try hover_texts.put("fuel_bar", "The fuel of your vehicle, fill it by doing work with your PC!");
     try hover_texts.put("status_bars", "The necessary statuses to keep yourself productive.");
@@ -431,7 +448,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .danger_font_color = &danger_font_color,
         .info_font_color = &info_font_color,
         .time_passed = &time_passed,
-        .wellness = &player_state.wellness,
+        .happiness = &player_state.happiness,
         .hunger = &player_state.hunger,
         .thirst = &player_state.thirst,
         .currency = &player_state.currency,
@@ -441,6 +458,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fuel_bar_size = &fuel_bar_size,
         .fuel_bar_fade_config = &fuel_bar_fade_config,
         .inventory_items = &inventory_items,
+        .story_events = &story_events,
         .texture_db = &asset_db.texture_db,
         .hover_texts = &hover_texts,
     };
@@ -449,6 +467,11 @@ pub fn main(init: std.process.Init) anyerror!void {
     var input_listener = try background_input.Listener.init();
 
     defer input_listener.deinit();
+    defer if (save_store) |*store| {
+        store.save(.{ .player_state = player_state, .time_passed = time_passed }) catch |err| {
+            std.log.warn("Could not save game on exit: {s}", .{@errorName(err)});
+        };
+    };
 
     // Main game loop
     while (game_running) {
@@ -460,6 +483,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         const delta_time = rl.getFrameTime();
         time_passed += delta_time;
         player_state.deplete(delta_time);
+        player_state.advanceStory(delta_time);
+        player_state.unlocked_stories = story.unlockedEventCount(story_events.items, player_state.story_progress);
         const input_activity = input_listener.poll(rl.getTime());
         if (input_activity.triggered) {
             vehicle.addFuel(fuel_per_input);
@@ -497,6 +522,15 @@ pub fn main(init: std.process.Init) anyerror!void {
         // Per-frame preparation for drawing ======================
         // Collision update
         try scene.updateCollision(player_char.collider, &player_state, player.handlePickup);
+        time_since_save += delta_time;
+        if (time_since_save >= save.autosave_interval) {
+            if (save_store) |*store| {
+                store.save(.{ .player_state = player_state, .time_passed = time_passed }) catch |err| {
+                    std.log.warn("Could not autosave game: {s}", .{@errorName(err)});
+                };
+            }
+            time_since_save = 0;
+        }
         // Animation update
         try player_char.updateAnimation(delta_time);
 
@@ -565,9 +599,14 @@ pub fn main(init: std.process.Init) anyerror!void {
             (player_char.position.y - player_char_draw_job.rect.?.height) * scale,
         ));
         try ui.drawHoverText(&panel_state);
+        ui.drawStoryPanel(&panel_state, &player_state);
         if (player_want_close) {
             ui.drawConfirmPanel(&panel_state, "Do you wish to EXIT?", closeApp, closeExitConfirmation);
         }
         // End actual draw ==================
     }
+}
+
+test {
+    _ = @import("save.zig");
 }

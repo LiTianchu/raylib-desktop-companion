@@ -29,7 +29,7 @@ pub const Character = struct {
 
 pub const PlayerState = struct {
     const Self = @This();
-    wellness: f32,
+    happiness: f32,
     hunger: f32,
     thirst: f32,
     fuel: f32,
@@ -38,7 +38,7 @@ pub const PlayerState = struct {
     unlocked_stories: usize,
 
     pub fn init(
-        wellness: f32,
+        happiness: f32,
         hunger: f32,
         thirst: f32,
         fuel: f32,
@@ -47,7 +47,7 @@ pub const PlayerState = struct {
         unlocked_stories: usize,
     ) Self {
         return .{
-            .wellness = wellness,
+            .happiness = happiness,
             .hunger = hunger,
             .thirst = thirst,
             .fuel = fuel,
@@ -58,19 +58,29 @@ pub const PlayerState = struct {
     }
 
     pub fn deplete(self: *Self, delta_time: f32) void {
-        const wellness_depletion_per_sec: f32 = 1.0 / (120.0 * 60.0);
+        const happiness_depletion_per_sec: f32 = 1.0 / (120.0 * 60.0);
         const hunger_depletion_per_sec: f32 = 1.0 / (90.0 * 60.0);
         const thirst_depletion_per_sec: f32 = 1.0 / (60.0 * 60.0);
 
-        self.wellness = std.math.clamp(self.wellness - wellness_depletion_per_sec * delta_time, 0.0, 1.0);
+        self.happiness = std.math.clamp(self.happiness - happiness_depletion_per_sec * delta_time, 0.0, 1.0);
         self.hunger = std.math.clamp(self.hunger - hunger_depletion_per_sec * delta_time, 0.0, 1.0);
         self.thirst = std.math.clamp(self.thirst - thirst_depletion_per_sec * delta_time, 0.0, 1.0);
+    }
+
+    pub fn productivity(self: *const Self) f32 {
+        return 0.5 * self.happiness + 0.3 * self.hunger + 0.2 * self.thirst;
+    }
+
+    pub fn advanceStory(self: *Self, delta_time: f32) void {
+        // One story point per second when all needs are full.
+        const story_progress_per_sec: f32 = 1.0;
+        self.story_progress += self.productivity() * story_progress_per_sec * delta_time;
     }
 };
 
 pub fn handlePickup(item_data: *const item.CollectibleItem, player_state: *PlayerState) void {
     item_data.effect.takeEffect(player_state);
-    // std.debug.print("Item {} picked up, current wellness: {}\n", .{ item_data.item_id, player_state.wellness });
+    // std.debug.print("Item {} picked up, current happiness: {}\n", .{ item_data.item_id, player_state.happiness });
 }
 
 pub fn canAffordShopItem(it: *const item.InventoryItem, player_state: *const PlayerState) bool {

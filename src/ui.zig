@@ -5,6 +5,7 @@ const helper = @import("helper.zig");
 const item = @import("item.zig");
 const asset = @import("asset.zig");
 const player = @import("player.zig");
+const story = @import("story.zig");
 
 const shop_cells_x: usize = 3;
 const shop_cells_y: usize = 5;
@@ -22,6 +23,7 @@ fn hoveredShopCell(mouse_pos: rl.Vector2) ?usize {
 }
 
 fn hoveredShopItem(state: *const PanelState) ?*const item.InventoryItem {
+    if (state.selected_story != null) return null;
     const index = hoveredShopCell(state.mouse_pos.*) orelse return null;
     if (index >= state.inventory_items.items.len) return null;
     return &state.inventory_items.items[index];
@@ -76,7 +78,7 @@ pub fn drawPlayerBars(panel_state: *PanelState, player_state: *const player.Play
     const row_height = @max(font_size, bar_size.y);
     const preview = if (hoveredShopItem(panel_state)) |selected| previewItemEffects(selected, player_state.*) else player_state.*;
     const bars = [_]struct { name: [:0]const u8, progress: f32, preview: f32, full_hsv: rl.Vector3 }{
-        .{ .name = "Wellness", .progress = player_state.wellness, .preview = preview.wellness, .full_hsv = .{ .x = 100, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Happiness", .progress = player_state.happiness, .preview = preview.happiness, .full_hsv = .{ .x = 100, .y = 0.5, .z = 0.95 } },
         .{ .name = "Hunger", .progress = player_state.hunger, .preview = preview.hunger, .full_hsv = .{ .x = 40, .y = 0.5, .z = 0.95 } },
         .{ .name = "Thirst", .progress = player_state.thirst, .preview = preview.thirst, .full_hsv = .{ .x = 210, .y = 0.5, .z = 0.95 } },
     };
@@ -169,7 +171,7 @@ pub const PanelState = struct {
     danger_font_color: *const rl.Color,
     info_font_color: *const rl.Color,
     time_passed: *f32,
-    wellness: *f32,
+    happiness: *f32,
     hunger: *f32,
     thirst: *f32,
     currency: *usize,
@@ -179,6 +181,10 @@ pub const PanelState = struct {
     fuel_bar_size: *const rl.Vector2,
     fuel_bar_fade_config: *const UiFadeConfig,
     inventory_items: *const std.ArrayList(item.InventoryItem),
+    story_events: *const std.ArrayList(story.StoryEvent),
+    selected_story: ?usize = null,
+    story_scroll: f32 = 0,
+    story_list_scroll: f32 = 0,
     texture_db: *const asset.TextureDatabase,
     hover_texts: *const std.StringHashMap([:0]const u8),
     hover_text: ?[:0]const u8 = null,
@@ -291,7 +297,7 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
         420,
     );
 
-    const selected_cell_index: isize = if (hoveredShopCell(state.mouse_pos.*)) |index| @intCast(index) else -1;
+    const selected_cell_index: isize = if (state.selected_story == null) (if (hoveredShopCell(state.mouse_pos.*)) |index| @intCast(index) else -1) else -1;
 
     if (selected_cell_index >= 0) {
         hover_cell = .init(
@@ -445,6 +451,130 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
             if (player.canAffordShopItem(selected_item, player_state)) state.body_font_color.* else state.danger_font_color.*,
         );
     }
+}
+
+pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerState) void {
+    if (!rl.isWindowFocused()) return;
+    if (rl.isKeyPressed(.x)) {
+        state.selected_story = null;
+        state.story_scroll = 0;
+    }
+
+    const screen_width: f32 = @floatFromInt(state.screen_width.*);
+    const screen_height: f32 = @floatFromInt(state.screen_height.*);
+    const font_size = state.body_font_size.*;
+    const spacing = state.body_font_spacing.*;
+    const button_width = @min(300, screen_width * 0.23);
+    const button_height = font_size * 2;
+    const gap: f32 = 8;
+    const list_x = screen_width - button_width - 20;
+    const header_y: f32 = 65;
+    var status_buffer: [128]u8 = undefined;
+    const status = std.mem.printSentinel(&status_buffer, "Productivity: {d:.0}%\nStory progress: {d:.1}", .{
+        player_state.productivity() * 100, player_state.story_progress,
+    }, 0) catch unreachable;
+    rl.drawTextEx(state.body_font.*, status, .init(list_x, header_y), font_size, spacing, state.body_font_color.*);
+
+    const list_rect: rl.Rectangle = .init(list_x, header_y + font_size * 3, button_width, @max(1, screen_height - header_y - font_size * 3 - 70));
+    const content_height = @as(f32, @floatFromInt(player_state.unlocked_stories)) * (button_height + gap);
+    const wheel = rl.getMouseWheelMove();
+    if (rl.checkCollisionPointRec(state.mouse_pos.*, list_rect)) {
+        state.story_list_scroll -= wheel * button_height;
+    }
+    state.story_list_scroll = std.math.clamp(state.story_list_scroll, 0, @max(0, content_height - list_rect.height));
+    rl.beginScissorMode(@intFromFloat(list_rect.x), @intFromFloat(list_rect.y), @intFromFloat(list_rect.width), @intFromFloat(list_rect.height));
+    var row: usize = 0;
+    for (state.story_events.items, 0..) |event, index| {
+        if (player_state.story_progress < event.progress_required) continue;
+        const rect: rl.Rectangle = .init(list_x, list_rect.y + @as(f32, @floatFromInt(row)) * (button_height + gap) - state.story_list_scroll, button_width, button_height);
+        row += 1;
+        if (rect.y + rect.height <= list_rect.y or rect.y >= list_rect.y + list_rect.height) continue;
+        const hovered = rl.checkCollisionPointRec(state.mouse_pos.*, rect) and rl.checkCollisionPointRec(state.mouse_pos.*, list_rect);
+        if (hovered and rl.isMouseButtonReleased(.left)) {
+            state.selected_story = index;
+            state.story_scroll = 0;
+        }
+        const selected = state.selected_story == index;
+        rl.drawRectangleRec(rect, if (selected) .blue else if (hovered) .sky_blue else .black);
+        // Keep long event names inside their button.
+        const name_width = rl.measureTextEx(state.body_font.*, event.name, font_size, spacing).x;
+        const fit = @min(1, (button_width - 20) / @max(1, name_width));
+        drawTextPivoted(state.body_font.*, event.name, .center, .init(rect.x + rect.width / 2, rect.y + rect.height / 2), 0, font_size * fit, spacing * fit, state.body_font_color.*);
+    }
+    if (row == 0) {
+        rl.drawTextEx(state.body_font.*, "No story events yet", .init(list_x, list_rect.y), font_size * 0.8, spacing, state.body_font_color.*);
+    }
+    rl.endScissorMode();
+
+    const selected_index = state.selected_story orelse return;
+    const event = &state.story_events.items[selected_index];
+    const box: rl.Rectangle = .init(screen_width * 0.22, screen_height * 0.16, screen_width * 0.56, screen_height * 0.68);
+    const padding = font_size;
+    const text_width = box.width - padding * 2;
+    const title_size = font_size * 1.5;
+    rl.drawRectangleRounded(box, 0.2, 6, .black);
+    const title_height = drawWrappedStoryText(state, event.name, .init(box.x + padding, box.y + padding), text_width, title_size, true);
+    const body: rl.Rectangle = .init(box.x + padding, box.y + padding + title_height + padding / 2, text_width, @max(1, box.height - padding * 3.5 - title_height));
+    var text_height: f32 = 0;
+    for (event.paragraphs.items) |paragraph| {
+        text_height += drawWrappedStoryText(state, paragraph, .zero(), body.width, state.script_font_size.*, false) + padding / 2;
+    }
+    if (rl.checkCollisionPointRec(state.mouse_pos.*, body)) state.story_scroll -= wheel * state.script_font_size.* * 3;
+    state.story_scroll = std.math.clamp(state.story_scroll, 0, @max(0, text_height - body.height));
+    rl.beginScissorMode(@intFromFloat(body.x), @intFromFloat(body.y), @intFromFloat(body.width), @intFromFloat(body.height));
+    var text_y = body.y - state.story_scroll;
+    for (event.paragraphs.items) |paragraph| {
+        text_y += drawWrappedStoryText(state, paragraph, .init(body.x, text_y), body.width, state.script_font_size.*, true) + padding / 2;
+    }
+    rl.endScissorMode();
+    rl.drawTextEx(state.body_font.*, if (text_height > body.height) "X: Close | Scroll to read" else "X: Close", .init(box.x + padding, box.y + box.height - padding - font_size), font_size, spacing, state.body_font_color.*);
+}
+
+fn drawWrappedStoryText(state: *const PanelState, text: []const u8, origin: rl.Vector2, width: f32, font_size: f32, draw: bool) f32 {
+    const line_height = font_size * 1.5;
+    var x: f32 = 0;
+    var y: f32 = 0;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    var first_line = true;
+    while (lines.next()) |line| {
+        if (!first_line) {
+            x = 0;
+            y += line_height;
+        }
+        first_line = false;
+        var words = std.mem.tokenizeAny(u8, line, " \t\r");
+        while (words.next()) |word| {
+            const view = std.unicode.Utf8View.init(word) catch continue;
+            var measure = view.iterator();
+            var word_width: f32 = 0;
+            while (measure.nextCodepointSlice()) |bytes| word_width += storyGlyphWidth(state, bytes, font_size);
+            const space_width = storyGlyphWidth(state, " ", font_size);
+            if (x > 0) {
+                if (x + space_width + word_width > width) {
+                    x = 0;
+                    y += line_height;
+                } else x += space_width;
+            }
+            var codepoints = view.iterator();
+            while (codepoints.nextCodepointSlice()) |bytes| {
+                const advance = storyGlyphWidth(state, bytes, font_size);
+                if (x > 0 and x + advance > width) {
+                    x = 0;
+                    y += line_height;
+                }
+                if (draw) rl.drawTextCodepoint(state.script_font.*, std.unicode.utf8Decode(bytes) catch unreachable, .init(origin.x + x, origin.y + y), font_size, state.body_font_color.*);
+                x += advance;
+            }
+        }
+    }
+    return y + line_height;
+}
+
+fn storyGlyphWidth(state: *const PanelState, bytes: []const u8, font_size: f32) f32 {
+    var buffer: [5]u8 = undefined;
+    @memcpy(buffer[0..bytes.len], bytes);
+    buffer[bytes.len] = 0;
+    return rl.measureTextEx(state.script_font.*, buffer[0..bytes.len :0], font_size, 0).x + state.script_font_spacing.*;
 }
 
 pub fn drawStandaloneLabels(state: *PanelState) !void {
