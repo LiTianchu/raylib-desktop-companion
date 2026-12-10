@@ -346,12 +346,12 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     // Initialize Vehicle object =========================
     // Still wheel
-    const wheel_spritesheet_config: asset.SpritesheetConfig = .init(2, 4);
+    const wheel_spritesheet_config: asset.SpritesheetConfig = .init(3, 3);
     const wheel_renderer: render.ImageRenderer = .init(wheel_still_texture_id, wheel_spritesheet_config);
     var wheel_anim_image: anim.AnimatedImage = .init(gpa, wheel_renderer);
     try wheel_anim_image.addClip("idle", .init(0, 0, 0, 0, 1, true));
-    try wheel_anim_image.addClip("moving_slow", .init(0, 1, 3, 1, 2, true));
-    try wheel_anim_image.addClip("moving_fast", .init(0, 1, 3, 1, 4, true));
+    try wheel_anim_image.addClip("moving_slow", .init(0, 1, 0, 2, 2, true));
+    try wheel_anim_image.addClip("moving_fast", .init(0, 1, 0, 2, 8, true));
     try wheel_anim_image.startNewAnimation("idle");
 
     var vehicle: Vehicle = .init(
@@ -573,6 +573,13 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
         // Animation update
         try player_char.updateAnimation(delta_time);
+        if (!std.mem.eql(u8, vehicle.wheel_anim_image.curr_clip, "moving_fast") and player_state.fuel >= max_speed_fuel_threshold) {
+            try vehicle.wheel_anim_image.startNewAnimation("moving_fast");
+        } else if (!std.mem.eql(u8, vehicle.wheel_anim_image.curr_clip, "moving_slow") and player_state.fuel < max_speed_fuel_threshold and player_state.fuel > 0) {
+            try vehicle.wheel_anim_image.startNewAnimation("moving_slow");
+        } else if (!std.mem.eql(u8, vehicle.wheel_anim_image.curr_clip, "idle") and player_state.fuel <= 0) {
+            try vehicle.wheel_anim_image.startNewAnimation("idle");
+        }
         try vehicle.updateAnimation(delta_time);
 
         fuel_bar_alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_input_time);
