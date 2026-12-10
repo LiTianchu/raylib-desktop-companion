@@ -375,21 +375,28 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fade_out_start_sec = 2.0,
         .fade_out_end_sec = 5.0,
     };
-
     var fuel_bar_alpha: f32 = 1.0;
     var fuel_bar_fill_color: rl.Color = ui.computeFuelBarColor(vehicle.fuel.*);
+
+    const script_font_size: f32 = 9.3 * scale;
+    const script_font_spacing: f32 = 0.4 * scale;
+    const script_font = try rl.loadFontEx("assets/fonts/fuzzy_bubbles/FuzzyBubbles-Regular.ttf", @trunc(script_font_size), null);
+
     const body_font_size: f32 = 10 * scale;
+    const body_font_spacing: f32 = 0.4 * scale;
     const body_font = try rl.loadFontEx(
-        "assets/fonts/pixelify_sans/PixelifySans-VariableFont_wght.ttf",
-        @intFromFloat(body_font_size),
+        "assets/fonts/tilt_neon/TiltNeon-Regular-VariableFont_XROT,YROT.ttf",
+        @trunc(body_font_size),
         null,
     );
+
     const body_font_color: rl.Color = .ray_white;
     const accent_font_color: rl.Color = .init(150, 247, 239, 255);
     const danger_font_color: rl.Color = .init(198, 69, 69, 255);
     const info_font_color: rl.Color = .init(159, 187, 242, 255);
-    const body_font_spacing: f32 = 0.4 * scale;
+
     var mouse_pos: rl.Vector2 = .init(0, 0);
+
     var hover_texts: std.StringHashMap([:0]const u8) = .init(gpa);
     defer hover_texts.deinit();
     try hover_texts.put("currency_label", "Mysterious object of the old world, can be used to exchange stuff.");
@@ -404,11 +411,14 @@ pub fn main(init: std.process.Init) anyerror!void {
         .was_key_down = &was_key_down,
         .body_font = &body_font,
         .body_font_size = &body_font_size,
+        .body_font_spacing = &body_font_spacing,
+        .script_font = &script_font,
+        .script_font_size = &script_font_size,
+        .script_font_spacing = &script_font_spacing,
         .body_font_color = &body_font_color,
         .accent_font_color = &accent_font_color,
         .danger_font_color = &danger_font_color,
         .info_font_color = &info_font_color,
-        .body_font_spacing = &body_font_spacing,
         .time_passed = &time_passed,
         .wellness = &player_state.wellness,
         .hunger = &player_state.hunger,
