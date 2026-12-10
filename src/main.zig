@@ -471,6 +471,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     var input_listener = try background_input.Listener.init();
 
     defer input_listener.deinit();
+
+    // save on exit
     defer if (save_store) |*store| {
         store.save(.{ .player_state = player_state, .time_passed = time_passed }) catch |err| {
             std.log.warn("Could not save game on exit: {s}", .{@errorName(err)});
@@ -606,7 +608,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         try ui.drawHoverText(&panel_state);
         ui.drawStoryPanel(&panel_state, &player_state);
         if (player_want_close) {
-            ui.drawConfirmPanel(&panel_state, "Do you wish to EXIT?", closeApp, closeExitConfirmation);
+            ui.drawConfirmPanel(&panel_state, "Save & Exit?", closeApp, closeExitConfirmation);
         }
         // End actual draw ==================
     }

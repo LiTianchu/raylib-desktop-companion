@@ -290,8 +290,9 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
         .black,
     );
 
+    const grid_rect: rl.Rectangle = .init(shop_panel_offset.x, shop_panel_offset.y, cell_size * cells_x, cell_size * cells_y);
     _ = rgui.grid(
-        .init(shop_panel_offset.x, shop_panel_offset.y, cell_size * cells_x, cell_size * cells_y),
+        grid_rect,
         "",
         cell_size,
         1,
@@ -400,7 +401,8 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
             @trunc(info_box_rect.height),
             .black,
         );
-        state.hoverRegion("shop", .init(info_box_rect.x, info_box_rect.y, longest_text_width, info_box_rect.height));
+        const dynamic_info_box_rect: rl.Rectangle = .init(info_box_rect.x, info_box_rect.y, longest_text_width, info_box_rect.height);
+        state.hoverRegion("shop", dynamic_info_box_rect);
 
         const aligned_x = cell_size * cells_x + shop_panel_offset.x + 20;
         drawTextPivoted(
@@ -458,7 +460,9 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
             state.body_font_spacing.*,
             if (player.canAffordShopItem(selected_item, player_state)) state.body_font_color.* else state.danger_font_color.*,
         );
+        drawRectLinesSides(dynamic_info_box_rect, 2, .ray_white, false, true, false, true);
     }
+    drawRectLinesSides(grid_rect, 2, .ray_white, false, true, false, true);
 }
 
 pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerState) void {
@@ -475,13 +479,13 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     const button_width = @min(300, screen_width * 0.23);
     const button_height = font_size * 2;
     const gap: f32 = 8;
-    const list_x = screen_width - button_width - 20;
-    const header_y: f32 = 65;
+    const list_x = screen_width - button_width;
+    const header_y: f32 = 55;
     const story_count_label_pos: rl.Vector2 = .init(@as(f32, @floatFromInt(state.screen_width.*)) - 20, 10);
 
     const list_rect: rl.Rectangle = .init(
         list_x,
-        header_y + font_size * 3,
+        header_y,
         button_width,
         @max(1, screen_height - header_y - font_size * 3 - 70),
     );
@@ -529,6 +533,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
 
         const selected = state.selected_story == index;
         rl.drawRectangleRec(rect, if (selected) .blue else if (hovered) .sky_blue else .black);
+        drawRectLinesSides(rect, 2, .ray_white, false, true, true, false);
 
         const name_width = rl.measureTextEx(state.body_font.*, event.name, font_size, spacing).x;
         const fit = @min(1, (button_width - 20) / @max(1, name_width));
@@ -634,7 +639,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
             true,
         ) + padding / 2;
     }
-    rl.drawLineDashed(.init(body.x, text_y), .init(body.x + body.width, text_y), 2, 1, state.script_font_color.*);
+    rl.drawLineDashed(.init(body.x, text_y), .init(body.x + body.width, text_y), 6, 3, state.script_font_color.*);
     rl.endScissorMode();
 
     drawTextPivoted(
@@ -952,4 +957,28 @@ pub fn setGuiGlobalTheme(state: *const PanelState) void {
     rgui.setStyle(.button, .text_color_normal, rl.colorToInt(.black));
     rgui.setStyle(.button, .text_color_pressed, rl.colorToInt(.black));
     rgui.setStyle(.button, .text_color_focused, rl.colorToInt(.black));
+    rgui.setStyle(.default, .border_width, 2);
+    rgui.setStyle(.default, .border_color_normal, rl.colorToInt(.ray_white));
+    rgui.setStyle(.default, .border_color_disabled, rl.colorToInt(.ray_white));
+}
+
+pub fn drawRectLinesSides(rect: rl.Rectangle, thickness: f32, color: rl.Color, top: bool, bottom: bool, left: bool, right: bool) void {
+    if (top) {
+        // Top
+        rl.drawLineEx(.init(rect.x, rect.y), .init(rect.x + rect.width, rect.y), thickness, color);
+    }
+    if (bottom) {
+        // Bottom
+        rl.drawLineEx(.init(rect.x, rect.y + rect.height), .init(rect.x + rect.width, rect.y + rect.height), thickness, color);
+    }
+
+    if (left) {
+        // Left
+        rl.drawLineEx(.init(rect.x, rect.y), .init(rect.x, rect.y + rect.height), thickness, color);
+    }
+
+    if (right) {
+        // Right
+        rl.drawLineEx(.init(rect.x + rect.width, rect.y), .init(rect.x + rect.width, rect.y + rect.height), thickness, color);
+    }
 }
