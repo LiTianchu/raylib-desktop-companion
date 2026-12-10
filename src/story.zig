@@ -92,15 +92,18 @@ pub fn loadStoryEventsFromFolder(
     }.lessThan);
 }
 
-pub fn unlockedEventCount(events: []const StoryEvent, player_state: *player.PlayerState) usize {
-    var count: usize = player_state.unlocked_stories;
-    for (events, 0..) |event, i| {
-        if (player_state.story_progress >= event.progress_required and i >= player_state.unlocked_stories) {
-            _ = player_state.consumeStoryProgress(&event);
-            count += 1;
-        }
+pub fn updateUnlockedEventCount(events: []const StoryEvent, player_state: *player.PlayerState) usize {
+    if (player_state.unlocked_stories >= events.len) {
+        return events.len;
     }
-    return count;
+
+    const curr_progressing_story = events[player_state.unlocked_stories];
+
+    if (player_state.story_progress >= curr_progressing_story.progress_required) {
+        _ = player_state.consumeStoryProgress(&curr_progressing_story);
+        return player_state.unlocked_stories + 1;
+    }
+    return player_state.unlocked_stories;
 }
 
 pub const StoryEventProgress = struct {
@@ -115,5 +118,10 @@ pub const StoryEventProgress = struct {
             .story_event = story_event,
             .index = index,
         };
+    }
+
+    pub fn progressRatio(self: *const Self) f32 {
+        // std.debug.print("{},{}\n", .{ self.progress, self.story_event.progress_required });
+        return self.progress / self.story_event.progress_required;
     }
 };

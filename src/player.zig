@@ -89,7 +89,11 @@ pub const PlayerState = struct {
     pub fn getCurrentStoryEventProgress(
         self: *const Self,
         story_events: *const std.ArrayList(story.StoryEvent),
-    ) story.StoryEventProgress {
+    ) ?story.StoryEventProgress {
+        if (self.unlocked_stories >= story_events.items.len) {
+            return null;
+        }
+
         return .init(
             &story_events.items[self.unlocked_stories],
             self.story_progress,

@@ -216,6 +216,7 @@ pub const PanelState = struct {
     accent_font_color: *const rl.Color,
     danger_font_color: *const rl.Color,
     info_font_color: *const rl.Color,
+    disabled_font_color: *const rl.Color,
     paper_color: *const rl.Color,
     time_passed: *f32,
     happiness: *f32,
@@ -506,7 +507,7 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
 
 pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerState) void {
     if (!rl.isWindowFocused()) return;
-    if (rl.isKeyPressed(.x)) {
+    if (rl.isKeyPressed(.x) or rl.isMouseButtonPressed(.right)) {
         state.selected_story = null;
         state.story_scroll = 0;
     }
@@ -550,10 +551,12 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     );
     var row: usize = 0;
 
-    for (state.story_events.items, 0..) |event, index| {
-        if (player_state.story_progress < event.progress_required) {
+    for (0..player_state.unlocked_stories) |index| {
+        if (index >= state.story_events.items.len) {
             continue;
         }
+
+        const event = state.story_events.items[index];
 
         const rect: rl.Rectangle = .init(list_x, list_rect.y + @as(f32, @floatFromInt(row)) * (button_height + gap) - state.story_list_scroll, button_width, button_height);
         row += 1;
@@ -587,7 +590,15 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
             state.body_font_color.*,
         );
     }
-
+    if (player_state.getCurrentStoryEventProgress(state.story_events)) |next_story_progress| {
+        const next_story_rect: rl.Rectangle = .init(
+            list_x,
+            list_rect.y + @as(f32, @floatFromInt(row)) * (button_height + gap) - state.story_list_scroll,
+            button_width,
+            button_height,
+        );
+        drawNextStoryUnlockProgressBar(state, &next_story_progress, next_story_rect);
+    }
     rl.endScissorMode();
 
     const full_list_rect: rl.Rectangle = .init(
@@ -701,7 +712,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
 
     drawTextPivoted(
         state.script_font.*,
-        if (story_content_height > body.height) "Press X to Close | Scroll to read" else "Press X to Close",
+        if (story_content_height > body.height) "Press X or R-Click to Close | Scroll to read" else "Press X or R-Click to Close",
         Direction.bottom_left,
         .init(box.x + padding, box.y + box.height - padding / 2),
         0,
@@ -709,6 +720,38 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
         state.script_font_spacing.*,
         state.script_font_color.*,
     );
+}
+
+fn drawNextStoryUnlockProgressBar(
+    panel_state: *const PanelState,
+    next_story_progress: *const story.StoryEventProgress,
+    rect: rl.Rectangle,
+) void {
+    rl.drawRectangleRec(rect, .dark_gray);
+    drawRectLinesSides(rect, 2, panel_state.info_font_color.*, false, true, true, false);
+
+    const progress_thickness = 10;
+
+    // std.debug.print("Progress ratio: {}\n", .{next_story_progress.progressRatio()});
+    const progress_rect: rl.Rectangle = .init(
+        rect.x,
+        rect.y + rect.height - progress_thickness,
+        rect.width * next_story_progress.progressRatio(),
+        progress_thickness,
+    );
+    const text_left_padding: f32 = 20;
+    drawTextPivoted(
+        panel_state.body_font.*,
+        next_story_progress.story_event.name,
+        Direction.left,
+        .init(rect.x + text_left_padding, rect.y + rect.height / 2),
+        0,
+        panel_state.body_font_size.*,
+        panel_state.body_font_spacing.*,
+        panel_state.disabled_font_color.*,
+    );
+
+    rl.drawRectangleRec(progress_rect, panel_state.accent_font_color.*);
 }
 
 fn drawWrappedStoryText(

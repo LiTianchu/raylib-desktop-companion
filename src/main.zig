@@ -243,7 +243,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
     }
     // End initialize story
-    player_state.unlocked_stories = story.unlockedEventCount(story_events.items, &player_state);
+    player_state.unlocked_stories = story.updateUnlockedEventCount(story_events.items, &player_state);
 
     // Initialize scene ============================
     const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
@@ -424,13 +424,14 @@ pub fn main(init: std.process.Init) anyerror!void {
     const accent_font_color: rl.Color = .init(150, 247, 239, 255);
     const danger_font_color: rl.Color = .init(198, 69, 69, 255);
     const info_font_color: rl.Color = .init(159, 187, 242, 255);
+    const disabled_font_color: rl.Color = .init(196, 196, 196, 255);
     const paper_color: rl.Color = .init(249, 243, 219, 255);
 
     var mouse_pos: rl.Vector2 = .init(0, 0);
 
     var hover_texts: std.StringHashMap([:0]const u8) = .init(gpa);
     defer hover_texts.deinit();
-    try hover_texts.put("currency_label", "Mysterious objects of the old world that can be found everywhere, used for exchanging.");
+    try hover_texts.put("currency_label", "Mysterious objects of the old world that can be found everywhere, used for exchanging goods.");
     try hover_texts.put("shop", "Some good stuff here for exchange.");
     try hover_texts.put("fuel_bar", "The fuel of your vehicle, replenish it by doing work with your PC!");
     try hover_texts.put("status_bars", "The necessary statuses to keep yourself productive.");
@@ -454,6 +455,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .accent_font_color = &accent_font_color,
         .danger_font_color = &danger_font_color,
         .info_font_color = &info_font_color,
+        .disabled_font_color = &disabled_font_color,
         .paper_color = &paper_color,
         .time_passed = &time_passed,
         .happiness = &player_state.happiness,
@@ -493,8 +495,10 @@ pub fn main(init: std.process.Init) anyerror!void {
         const delta_time = rl.getFrameTime();
         time_passed += delta_time;
         player_state.deplete(delta_time);
-        player_state.advanceStory(delta_time);
-        player_state.unlocked_stories = story.unlockedEventCount(story_events.items, &player_state);
+        if (player_state.unlocked_stories < story_events.items.len) {
+            player_state.advanceStory(delta_time);
+        }
+        player_state.unlocked_stories = story.updateUnlockedEventCount(story_events.items, &player_state);
         const input_activity = input_listener.poll(rl.getTime());
         if (input_activity.triggered) {
             vehicle.addFuel(fuel_per_input);
