@@ -31,7 +31,6 @@ pub const Scene = struct {
     horizon_y: f32,
     scene_width: f32,
     scene_height: f32,
-    parallax_ratio: f32,
     scene_blocks: std.Deque(SceneBlock),
     min_entity_count_per_block: usize,
     max_entity_count_per_block: usize,
@@ -42,6 +41,7 @@ pub const Scene = struct {
     collectible_spawn_distance: f32,
     min_collectible_spawn_distance: f32,
     max_collectible_spawn_distance: f32,
+    parallax_layers: std.ArrayList(ParallaxLayer),
     curr_entity_id: usize,
 
     pub fn init(
@@ -49,7 +49,6 @@ pub const Scene = struct {
         horizon_y: f32,
         scene_width: f32,
         scene_height: f32,
-        parallax_ratio: f32,
         min_entity_count_per_block: usize,
         max_entity_count_per_block: usize,
         collectible_spawn_distance: f32,
@@ -63,7 +62,6 @@ pub const Scene = struct {
             .horizon_y = horizon_y,
             .scene_width = scene_width,
             .scene_height = scene_height,
-            .parallax_ratio = parallax_ratio,
             .min_entity_count_per_block = min_entity_count_per_block,
             .max_entity_count_per_block = max_entity_count_per_block,
             .stratified_cells_x = stratified_cells_x,
@@ -74,6 +72,7 @@ pub const Scene = struct {
             .collectible_spawn_distance = collectible_spawn_distance,
             .min_collectible_spawn_distance = min_collectible_spawn_distance,
             .max_collectible_spawn_distance = max_collectible_spawn_distance,
+            .parallax_layers = .empty,
             .curr_entity_id = 0,
         };
     }
@@ -82,6 +81,7 @@ pub const Scene = struct {
         self.scene_blocks.deinit(self.gpa);
         self.spawned_entities.deinit(self.gpa);
         self.disabled_entities.deinit(self.gpa);
+        self.parallax_layers.deinit(self.gpa);
     }
 
     pub fn setupBlocks(
@@ -136,6 +136,20 @@ pub const Scene = struct {
     ) anyerror!void {
         // std.debug.print("Move amount: {}\n", .{move_amount});
         self.collectible_spawn_distance -= move_amount;
+        for (self.parallax_layers.items) |*p_layer| {
+            try p_layer.move(
+                self.gpa,
+                rand,
+                move_amount,
+                &self.spawned_entities,
+                &self.disabled_entities,
+                texture_db,
+                &self.curr_entity_id,
+                &self.scene_blocks,
+                self.horizon_y,
+                object_depth,
+            );
+        }
         // std.debug.print("Remaining dist: {}\n", .{self.collectible_spawn_distance});
         if (self.collectible_spawn_distance <= 0) {
             self.collectible_spawn_distance = self.min_collectible_spawn_distance +
@@ -210,6 +224,10 @@ pub const Scene = struct {
         );
     }
 
+    pub fn addParallaxLayer(self: *Self, parallax_layer: ParallaxLayer) !void {
+        try self.parallax_layers.append(self.gpa, parallax_layer);
+    }
+
     fn spawnCollectible(
         self: *Self,
         rand: std.Random,
@@ -224,7 +242,7 @@ pub const Scene = struct {
         const texture_id = item_data.texture_id;
 
         const last_scene_block: SceneBlock = self.scene_blocks.back() orelse unreachable;
-        const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x;
+        const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x / 3;
         const spawn_position_y: f32 = self.horizon_y;
         const spawn_position: rl.Vector2 = .init(spawn_position_x, spawn_position_y);
 
@@ -245,11 +263,13 @@ pub const Scene = struct {
             recycled_entity.enabled = true;
             recycled_entity.entity_type = EntityType.collectible;
             recycled_entity.item_data = item_data;
+            recycled_entity.parallax_ratio = 0;
             // std.debug.print("Recycled disabled entity for collectible: {}\n", .{recycled_entity.entity});
         } else {
             const spawned: SpawnedEntity = .init(
                 self.curr_entity_id,
                 spawn_position,
+                0,
                 object_depth.collectible_z_order,
                 texture_size,
                 .init(texture_id, null),
@@ -310,11 +330,13 @@ pub const Scene = struct {
                 recycled_entity.enabled = true;
                 recycled_entity.entity_type = EntityType.decoration;
                 recycled_entity.item_data = null;
+                recycled_entity.parallax_ratio = 0;
                 // std.debug.print("Recycled disabled entity: {}\n", .{recycled_entity.entity});
             } else {
                 const spawned: SpawnedEntity = .init(
                     self.curr_entity_id,
                     pos_in_scene,
+                    0,
                     z_order,
                     texture_size,
                     .init(texture_id, null),
@@ -392,6 +414,7 @@ pub const SpawnedEntity = struct {
     const Self = @This();
     entity: res.Entity,
     position: rl.Vector2,
+    parallax_ratio: f32,
     z_order: isize,
     size: rl.Vector2,
     renderer: render.ImageRenderer,
@@ -402,6 +425,7 @@ pub const SpawnedEntity = struct {
     pub fn init(
         entity: res.Entity,
         position: rl.Vector2,
+        parallax_ratio: f32,
         z_order: isize,
         size: rl.Vector2,
         renderer: render.ImageRenderer,
@@ -417,7 +441,118 @@ pub const SpawnedEntity = struct {
             .renderer = renderer,
             .entity_type = entity_type,
             .enabled = enabled,
+            .parallax_ratio = parallax_ratio,
             .item_data = item_data,
         };
+    }
+};
+
+pub const ParallaxLayer = struct {
+    const Self = @This();
+    parallax_ratio: f32,
+    spawn_distance: f32,
+    min_spawn_distance: f32,
+    max_spawn_distance: f32,
+    texture_ids: *const std.ArrayList(res.TextureId),
+    weight_cumsum: *const std.ArrayList(f32),
+
+    pub fn init(
+        parallax_ratio: f32,
+        spawn_distance: f32,
+        min_spawn_distance: f32,
+        max_spawn_distance: f32,
+        texture_ids: *const std.ArrayList(res.TextureId),
+        weight_cumsum: *const std.ArrayList(f32),
+    ) Self {
+        return .{
+            .parallax_ratio = parallax_ratio,
+            .spawn_distance = spawn_distance,
+            .min_spawn_distance = min_spawn_distance,
+            .max_spawn_distance = max_spawn_distance,
+            .texture_ids = texture_ids,
+            .weight_cumsum = weight_cumsum,
+        };
+    }
+
+    pub fn preSpawn() void {}
+
+    pub fn move(
+        self: *Self,
+        gpa: std.mem.Allocator,
+        rand: std.Random,
+        move_amount: f32,
+        spawned_entities: *std.ArrayList(SpawnedEntity),
+        disabled_entities: *std.Deque(usize),
+        texture_db: *const asset.TextureDatabase,
+        curr_entity_id: *usize,
+        scene_blocks: *const std.Deque(SceneBlock),
+        horizon_y: f32,
+        object_depth: ObjectDepth,
+    ) !void {
+        self.spawn_distance -= move_amount;
+        if (self.spawn_distance <= 0) {
+            self.spawn_distance = self.min_spawn_distance +
+                rand.float(f32) * (self.max_spawn_distance - self.min_spawn_distance);
+            try self.spawn(gpa, rand, spawned_entities, disabled_entities, texture_db, curr_entity_id, scene_blocks, horizon_y, object_depth);
+        }
+    }
+
+    fn spawn(
+        self: *Self,
+        gpa: std.mem.Allocator,
+        rand: std.Random,
+        spawned_entities: *std.ArrayList(SpawnedEntity),
+        disabled_entities: *std.Deque(usize),
+        texture_db: *const asset.TextureDatabase,
+        curr_entity_id: *usize,
+        scene_blocks: *const std.Deque(SceneBlock),
+        horizon_y: f32,
+        object_depth: ObjectDepth,
+    ) !void {
+        const rand_val: f32 = rand.float(f32) * (self.weight_cumsum.last() orelse 0);
+        const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, self.weight_cumsum);
+        const texture_id = self.texture_ids.items[rand_index];
+
+        const last_scene_block: SceneBlock = scene_blocks.back() orelse unreachable;
+        const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x / 3;
+        const spawn_position_y: f32 = horizon_y;
+        const spawn_position: rl.Vector2 = .init(spawn_position_x, spawn_position_y);
+
+        const texture_res = texture_db.map.get(texture_id) orelse unreachable;
+        const texture_size: rl.Vector2 = .init(
+            @floatFromInt(texture_res.texture.width),
+            @floatFromInt(texture_res.texture.height),
+        );
+
+        if (disabled_entities.len > 0) {
+            const disabled_entity_index: usize = disabled_entities.popBack() orelse unreachable;
+            var recycled_entity: *SpawnedEntity = &spawned_entities.items[disabled_entity_index];
+            // reactivate the entity
+            recycled_entity.position = spawn_position;
+            recycled_entity.z_order = object_depth.collectible_z_order;
+            recycled_entity.size = texture_size;
+            recycled_entity.renderer = .init(texture_id, null);
+            recycled_entity.enabled = true;
+            recycled_entity.entity_type = EntityType.decoration;
+            recycled_entity.item_data = null;
+            recycled_entity.parallax_ratio = self.parallax_ratio;
+            // std.debug.print("Recycled disabled entity for collectible: {}\n", .{recycled_entity.entity});
+        } else {
+            const spawned: SpawnedEntity = .init(
+                curr_entity_id.*,
+                spawn_position,
+                self.parallax_ratio,
+                object_depth.collectible_z_order,
+                texture_size,
+                .init(texture_id, null),
+                EntityType.collectible,
+                true,
+                null,
+            );
+
+            try spawned_entities.append(gpa, spawned);
+            std.debug.print("Allocated new entity for collectible: {}\n", .{curr_entity_id});
+            curr_entity_id.* += 1;
+        }
     }
 };

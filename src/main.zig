@@ -115,18 +115,21 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     // Loading and caching scene textures =======================
     var object_texture_paths: std.ArrayList([:0]const u8) = .empty;
+    var parallax_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var block_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var collectible_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var inventory_texture_paths: std.ArrayList([:0]const u8) = .empty;
     var story_illustration_texture_paths: std.ArrayList([:0]const u8) = .empty;
 
     defer asset.freeFileList(gpa, &object_texture_paths);
+    defer asset.freeFileList(gpa, &parallax_texture_paths);
     defer asset.freeFileList(gpa, &block_texture_paths);
     defer asset.freeFileList(gpa, &collectible_texture_paths);
     defer asset.freeFileList(gpa, &inventory_texture_paths);
     defer asset.freeFileList(gpa, &story_illustration_texture_paths);
 
     try asset.getFileListFromFolder(gpa, &object_texture_paths, "assets/objects", ".png;.jpg", true);
+    try asset.getFileListFromFolder(gpa, &parallax_texture_paths, "assets/parallax", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &block_texture_paths, "assets/blocks", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &collectible_texture_paths, "assets/collectibles", ".png;.jpg", true);
     try asset.getFileListFromFolder(gpa, &inventory_texture_paths, "assets/inventory", ".png;.jpg", true);
@@ -136,14 +139,24 @@ pub fn main(init: std.process.Init) anyerror!void {
     defer asset_db.deinit();
 
     var object_texture_ids: std.ArrayList(res.TextureId) = .empty;
+    var parallax_texture_ids: std.ArrayList(res.TextureId) = .empty;
     var block_texture_ids: std.ArrayList(res.TextureId) = .empty;
     defer object_texture_ids.deinit(gpa);
+    defer parallax_texture_ids.deinit(gpa);
     defer block_texture_ids.deinit(gpa);
 
     try asset_db.texture_db.getOrLoadTexturesByPaths(
         gpa,
         &object_texture_ids,
         &object_texture_paths,
+        asset.Pivot.bottom_center,
+        .point,
+    );
+
+    try asset_db.texture_db.getOrLoadTexturesByPaths(
+        gpa,
+        &parallax_texture_ids,
+        &parallax_texture_paths,
         asset.Pivot.bottom_center,
         .point,
     );
@@ -195,6 +208,16 @@ pub fn main(init: std.process.Init) anyerror!void {
         &object_weight,
     );
     std.debug.print("Object Random Weight Cumsum Total: {}\n", .{object_weight_cumsum.last() orelse 0});
+
+    var parallax_weights: std.StringHashMap(f32) = .init(gpa);
+    defer parallax_weights.deinit();
+    try parallax_weights.put("assets/parallax/building_fat.png", 3);
+    try parallax_weights.put("assets/parallax/building_tilted.png", 1.5);
+    try parallax_weights.put("assets/parallax/tower.png", 1);
+    var parallax_weight_cumsum: std.ArrayList(f32) = .empty;
+    defer parallax_weight_cumsum.deinit(gpa);
+    try helper.buildTextureCumsum(gpa, &parallax_weight_cumsum, &asset_db.texture_db, &parallax_texture_ids, &parallax_weights);
+    std.debug.print("Parallax Random Weight Cumsum Total: {}\n", .{parallax_weight_cumsum.last() orelse 0});
     // End Build Random Weights Cumsum Array =========================
 
     // Initialize collectibles
@@ -262,7 +285,6 @@ pub fn main(init: std.process.Init) anyerror!void {
         scene_y,
         render_texture_size.x,
         render_texture_size.y,
-        0.0,
         min_entity_count_per_block,
         max_entity_count_per_block,
         initial_collectible_spawn_distance,
@@ -571,8 +593,10 @@ pub fn main(init: std.process.Init) anyerror!void {
             }
             time_since_save = 0;
         }
+
         // Animation update
         try player_char.updateAnimation(delta_time);
+
         if (!std.mem.eql(u8, vehicle.wheel_anim_image.curr_clip, "moving_fast") and player_state.fuel >= max_speed_fuel_threshold) {
             try vehicle.wheel_anim_image.startNewAnimation("moving_fast");
         } else if (!std.mem.eql(u8, vehicle.wheel_anim_image.curr_clip, "moving_slow") and player_state.fuel < max_speed_fuel_threshold and player_state.fuel > 0) {
