@@ -2,7 +2,7 @@
 
 **Submission to NUS GameCraft! 2026**
 
-**Game Title: AFTER**  
+**Game Title: Tiny Wasteland Chronicler**  
 **Theme: Bang!**
 
 A cozy desktop companion set in a world where the civilization have ended in a big "Bang".  
@@ -16,4 +16,4 @@ Story progress will increase overtime.
 Player's happiness, nutrition and hydration will produce a "Productivity" value, each property has a weightage in the computation (happiness 50%, nutrition: 30%, hydration: 20%).
 The productivity will affect the speed of story_progress increasing.
 
-The game restores player stats, currency, story progress, and elapsed play time automatically on launch. It saves every 30 seconds and on exit to `%LOCALAPPDATA%\AFTER\saves\autosave.json`, keeping the previous valid save as a recovery backup. Progress advances while the game is running.
+The game restores player stats, currency, story progress, and elapsed play time automatically on launch. It saves every 30 seconds and on exit to `%LOCALAPPDATA%\Tiny Wasteland Chronicler\saves\autosave.json`, keeping the previous valid save as a recovery backup. Progress advances while the game is running.
