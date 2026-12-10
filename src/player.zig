@@ -60,3 +60,21 @@ pub fn handlePickup(item_data: *const item.CollectibleItem, player_state: *Playe
     item_data.effect.takeEffect(player_state);
     // std.debug.print("Item {} picked up, current wellness: {}\n", .{ item_data.item_id, player_state.wellness });
 }
+
+pub fn canAffordShopItem(it: *const item.InventoryItem, player_state: *const PlayerState) bool {
+    return player_state.currency >= it.cost;
+}
+
+pub fn purchaseShopItem(it: *const item.InventoryItem, player_state: *PlayerState) bool {
+    if (!canAffordShopItem(it, player_state)) {
+        return false;
+    }
+
+    player_state.currency -= it.cost;
+
+    for (it.effects.items) |e| {
+        e.takeEffect(player_state);
+    }
+
+    return true;
+}

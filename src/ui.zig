@@ -6,6 +6,33 @@ const item = @import("item.zig");
 const asset = @import("asset.zig");
 const player = @import("player.zig");
 
+const shop_cells_x: usize = 3;
+const shop_cells_y: usize = 5;
+const shop_cell_size: f32 = 100;
+const shop_panel_offset: rl.Vector2 = .init(0, 55);
+
+fn hoveredShopCell(mouse_pos: rl.Vector2) ?usize {
+    const x = mouse_pos.x - shop_panel_offset.x;
+    const y = mouse_pos.y - shop_panel_offset.y;
+    if (x < 0 or y < 0 or x >= shop_cells_x * shop_cell_size or y >= shop_cells_y * shop_cell_size) return null;
+
+    const column: usize = @intFromFloat(x / shop_cell_size);
+    const row: usize = @intFromFloat(y / shop_cell_size);
+    return row * shop_cells_x + column;
+}
+
+fn hoveredShopItem(state: *const PanelState) ?*const item.InventoryItem {
+    const index = hoveredShopCell(state.mouse_pos.*) orelse return null;
+    if (index >= state.inventory_items.items.len) return null;
+    return &state.inventory_items.items[index];
+}
+
+fn previewItemEffects(selected: *const item.InventoryItem, current: player.PlayerState) player.PlayerState {
+    var preview = current;
+    for (selected.effects.items) |effect| effect.takeEffect(&preview);
+    return preview;
+}
+
 pub const Direction = enum {
     top_left,
     top,
@@ -47,10 +74,11 @@ pub fn drawPlayerBars(panel_state: *const PanelState, player_state: *const playe
     const font_size: f32 = panel_state.body_font_size.*;
     const font_spacing: f32 = panel_state.body_font_spacing.*;
     const row_height = @max(font_size, bar_size.y);
-    const bars = [_]struct { name: [:0]const u8, progress: f32, full_hsv: rl.Vector3 }{
-        .{ .name = "Wellness", .progress = player_state.wellness, .full_hsv = .{ .x = 100, .y = 0.5, .z = 0.95 } },
-        .{ .name = "Hunger", .progress = player_state.hunger, .full_hsv = .{ .x = 40, .y = 0.5, .z = 0.95 } },
-        .{ .name = "Thirst", .progress = player_state.thirst, .full_hsv = .{ .x = 210, .y = 0.5, .z = 0.95 } },
+    const preview = if (hoveredShopItem(panel_state)) |selected| previewItemEffects(selected, player_state.*) else player_state.*;
+    const bars = [_]struct { name: [:0]const u8, progress: f32, preview: f32, full_hsv: rl.Vector3 }{
+        .{ .name = "Wellness", .progress = player_state.wellness, .preview = preview.wellness, .full_hsv = .{ .x = 100, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Hunger", .progress = player_state.hunger, .preview = preview.hunger, .full_hsv = .{ .x = 40, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Thirst", .progress = player_state.thirst, .preview = preview.thirst, .full_hsv = .{ .x = 210, .y = 0.5, .z = 0.95 } },
     };
     var label_width: f32 = 0;
     for (bars) |bar| {
@@ -69,7 +97,7 @@ pub fn drawPlayerBars(panel_state: *const PanelState, player_state: *const playe
     for (bars, 0..) |bar, i| {
         const row_y = panel_rect.y + padding + @as(f32, @floatFromInt(i)) * (row_height + bar_spacing);
         rl.drawTextEx(font, bar.name, .init(panel_rect.x + padding, row_y), font_size, font_spacing, .ray_white);
-        drawStyledBar(
+        drawStyledBarPreview(
             bar.progress,
             .init(
                 panel_rect.x + padding + label_width + label_spacing,
@@ -79,6 +107,7 @@ pub fn drawPlayerBars(panel_state: *const PanelState, player_state: *const playe
             ),
             1.0,
             computeBarColor(bar.progress, bar.full_hsv),
+            bar.preview,
         );
     }
 }
@@ -113,6 +142,7 @@ pub const PanelState = struct {
     const Self = @This();
     screen_width: *const i32,
     screen_height: *const i32,
+    mouse_pos: *rl.Vector2,
     was_key_down: *bool,
     body_font: *const rl.Font,
     body_font_size: *const f32,
@@ -140,7 +170,7 @@ pub const PanelState = struct {
     }
 };
 
-pub fn drawGamePanel(state: *const PanelState) !void {
+pub fn drawGamePanel(state: *const PanelState, player_state: *player.PlayerState) !void {
     if (rl.isWindowFocused()) {
         try drawTopBarBg(state);
     }
@@ -156,7 +186,7 @@ pub fn drawGamePanel(state: *const PanelState) !void {
         state.fuel_bar_fill_color.*,
     );
     if (rl.isWindowFocused()) {
-        try drawShopInventory(state);
+        try drawShopInventory(state, player_state);
         try drawStandaloneLabels(state);
     }
 }
@@ -181,13 +211,29 @@ pub fn drawStyledBar(progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: 
     rgui.setAlpha(1.0);
 }
 
-pub fn drawShopInventory(state: *const PanelState) !void {
+fn drawStyledBarPreview(progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color, preview: f32) void {
+    drawStyledBar(progress, rect, alpha, fill_color);
+    const current = std.math.clamp(progress, 0.0, 1.0);
+    const target = std.math.clamp(preview, 0.0, 1.0);
+    if (current == target) return;
+
+    const border: f32 = @floatFromInt(rgui.getStyle(.slider, .border_width));
+    const padding: f32 = @floatFromInt(rgui.getStyle(.slider, .slider_padding));
+    const inner_width = @max(0, rect.width - 2 * border);
+    rl.drawRectangleRec(.init(
+        rect.x + border + @min(current, target) * inner_width,
+        rect.y + border + padding,
+        @abs(target - current) * inner_width,
+        @max(0, rect.height - 2 * (border + padding)),
+    ), rl.fade(if (target < current) .red else .blue, alpha));
+}
+
+pub fn drawShopInventory(state: *const PanelState, player_state: *player.PlayerState) !void {
     var hover_cell: rl.Vector2 = .init(0, 0);
-    const cells_x: usize = 3;
-    const cells_y: usize = 5;
+    const cells_x = shop_cells_x;
+    const cells_y = shop_cells_y;
     const cell_padding: f32 = 10;
-    const shop_panel_offset: rl.Vector2 = .init(0, 55);
-    const cell_size: f32 = 100;
+    const cell_size = shop_cell_size;
 
     rl.drawRectangle(
         @trunc(shop_panel_offset.x),
@@ -212,16 +258,33 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         400,
     );
 
-    const selected_cell_index: isize = @as(isize, @trunc(hover_cell.x)) +
-        @as(isize, @trunc(hover_cell.y)) * cells_x;
+    const selected_cell_index: isize = if (hoveredShopCell(state.mouse_pos.*)) |index| @intCast(index) else -1;
 
-    if (hover_cell.x >= 0) {
+    if (selected_cell_index >= 0) {
+        hover_cell = .init(
+            @floatFromInt(@mod(selected_cell_index, cells_x)),
+            @floatFromInt(@divTrunc(selected_cell_index, cells_x)),
+        );
+        var hover_color: rl.Color = .sky_blue;
+
+        if (rl.isMouseButtonReleased(.left)) {
+            hover_color = .blue;
+            if (isItemHovered(selected_cell_index, state)) {
+                const selected: *const item.InventoryItem = try getSelectedItem(selected_cell_index, state);
+                if (player.purchaseShopItem(selected, player_state)) {
+                    std.debug.print("Purchased: {s}\n", .{selected.name});
+                } else {
+                    std.debug.print("Purchase {s} failed, not enough currency\n", .{selected.name});
+                }
+            }
+        }
+
         rl.drawRectangle(
             @trunc(hover_cell.x * cell_size + shop_panel_offset.x),
             @trunc(hover_cell.y * cell_size + shop_panel_offset.y),
             cell_size,
             cell_size,
-            .sky_blue,
+            hover_color,
         );
     }
 
@@ -246,11 +309,8 @@ pub fn drawShopInventory(state: *const PanelState) !void {
         rl.drawTexturePro(texture_res.texture, src_rect, dst_rect, rl.Vector2.zero(), 0, .white);
     }
 
-    if (selected_cell_index >= 0 and
-        selected_cell_index < state.inventory_items.items.len)
-    {
-        const index = @as(usize, @intCast(selected_cell_index));
-        const selected_item = state.inventory_items.items[index];
+    if (isItemHovered(selected_cell_index, state)) {
+        const selected_item: *const item.InventoryItem = try getSelectedItem(selected_cell_index, state);
         var item_name_text_buf: [64]u8 = undefined;
         const item_name_text = try std.mem.printSentinel(
             &item_name_text_buf,
@@ -363,11 +423,10 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
         0,
     );
     var mouse_pos_text_buf: [64]u8 = undefined;
-    const mouse_pos: rl.Vector2 = rl.getMousePosition();
     const mouse_pos_text = try std.mem.printSentinel(
         &mouse_pos_text_buf,
         "Mouse position: ({}, {})",
-        .{ mouse_pos.x, mouse_pos.y },
+        .{ state.mouse_pos.x, state.mouse_pos.y },
         0,
     );
     var time_text_buf: [64]u8 = undefined;
@@ -388,6 +447,22 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
         state.body_font_spacing.*,
         state.body_font_color.*,
     );
+
+    if (hoveredShopItem(state)) |selected| {
+        var cost_text_buf: [64]u8 = undefined;
+        const cost_text = try std.mem.printSentinel(&cost_text_buf, "(-{})", .{selected.cost}, 0);
+        const currency_width = rl.measureTextEx(state.body_font.*, currency_text, state.body_font_size.*, state.body_font_spacing.*).x;
+        drawTextPivoted(
+            state.body_font.*,
+            cost_text,
+            Direction.top_left,
+            .init(20 + currency_width + 10, 10),
+            0,
+            state.body_font_size.*,
+            state.body_font_spacing.*,
+            .red,
+        );
+    }
 
     drawTextPivoted(
         state.body_font.*,
@@ -472,4 +547,20 @@ pub fn computeLongestTextWidth(texts: []const [:0]const u8, font_size: f32) f32 
         }
     }
     return width;
+}
+
+pub fn isItemHovered(selected_cell_index: isize, state: *const PanelState) bool {
+    return selected_cell_index >= 0 and
+        selected_cell_index < state.inventory_items.items.len;
+}
+
+pub fn getSelectedItem(selected_cell_index: isize, state: *const PanelState) !*const item.InventoryItem {
+    const index = @as(usize, @intCast(selected_cell_index));
+
+    if (index < 0 or index >= state.inventory_items.items.len) {
+        return error.ItemIndexOutOfBound;
+    }
+
+    const selected_item: *const item.InventoryItem = &state.inventory_items.items[index];
+    return selected_item;
 }

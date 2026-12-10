@@ -375,9 +375,11 @@ pub fn main(init: std.process.Init) anyerror!void {
     const body_font_color: rl.Color = .ray_white;
     const accent_font_color: rl.Color = .init(150, 247, 239, 255);
     const body_font_spacing: f32 = 0.4 * scale;
+    var mouse_pos: rl.Vector2 = .init(0, 0);
     const panel_state: ui.PanelState = .{
         .screen_width = &screen_width,
         .screen_height = &screen_height,
+        .mouse_pos = &mouse_pos,
         .was_key_down = &was_key_down,
         .body_font = &body_font,
         .body_font_size = &body_font_size,
@@ -414,6 +416,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             prev_input_time = time_passed;
         }
         was_key_down = input_activity.is_down;
+        mouse_pos = rl.getMousePosition();
 
         rl.updateMusicStream(music_track);
         if (vehicle.consumeFuel(delta_time)) {
@@ -497,7 +500,7 @@ pub fn main(init: std.process.Init) anyerror!void {
                 .window_mouse_passthrough = true,
             });
         }
-        try ui.drawGamePanel(&panel_state);
+        try ui.drawGamePanel(&panel_state, &player_state);
         try ui.drawPlayerBars(&panel_state, &player_state, .init(
             player_char.position.x * scale,
             (player_char.position.y - player_char_draw_job.rect.?.height) * scale,
