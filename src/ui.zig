@@ -477,7 +477,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     const gap: f32 = 8;
     const list_x = screen_width - button_width - 20;
     const header_y: f32 = 65;
-    const story_count_label_pos: rl.Vector2 = .init(@as(f32, @floatFromInt(state.screen_width.*)) - 10, 10);
+    const story_count_label_pos: rl.Vector2 = .init(@as(f32, @floatFromInt(state.screen_width.*)) - 20, 10);
 
     const list_rect: rl.Rectangle = .init(
         list_x,
@@ -591,7 +591,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     const text_width = box.width - padding * 2;
     const title_size = font_size * 1.5;
 
-    rl.drawRectangleRounded(box, 0.05, 12, state.paper_color.*);
+    rl.drawRectangleRounded(box, 0.05, 16, state.paper_color.*);
 
     const title_height = drawWrappedStoryText(
         state,
@@ -619,8 +619,9 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
         ) + padding / 2;
     }
 
+    const story_content_height = text_height + padding / 2;
     if (rl.checkCollisionPointRec(state.mouse_pos.*, body)) state.story_scroll -= wheel * state.script_font_size.* * 3;
-    state.story_scroll = std.math.clamp(state.story_scroll, 0, @max(0, text_height - body.height));
+    state.story_scroll = std.math.clamp(state.story_scroll, 0, @max(0, story_content_height - body.height));
     rl.beginScissorMode(@intFromFloat(body.x), @intFromFloat(body.y), @intFromFloat(body.width), @intFromFloat(body.height));
     var text_y = body.y - state.story_scroll;
     for (event.paragraphs.items) |paragraph| {
@@ -633,12 +634,14 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
             true,
         ) + padding / 2;
     }
+    rl.drawLineDashed(.init(body.x, text_y), .init(body.x + body.width, text_y), 2, 1, state.script_font_color.*);
     rl.endScissorMode();
+
     drawTextPivoted(
         state.script_font.*,
-        if (text_height > body.height) "X: Close | Scroll to read" else "X: Close",
+        if (story_content_height > body.height) "X: Close | Scroll to read" else "X: Close",
         Direction.bottom_left,
-        .init(box.x + padding, box.y + box.height - padding - state.script_font_size.*),
+        .init(box.x + padding, box.y + box.height - padding / 2),
         0,
         state.script_font_size.*,
         state.script_font_spacing.*,
