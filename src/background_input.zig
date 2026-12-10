@@ -8,18 +8,56 @@ extern "user32" fn CallNextHookEx(hook: ?Hook, code: c_int, message: usize, data
 extern "user32" fn UnhookWindowsHookEx(hook: Hook) callconv(.winapi) c_int;
 extern "kernel32" fn GetModuleHandleW(name: ?[*:0]const u16) callconv(.winapi) ?*anyopaque;
 
+const KeyboardHookData = extern struct {
+    key: u32,
+    scan_code: u32,
+    flags: u32,
+    time: u32,
+    extra_info: usize,
+};
+const MouseHookData = extern struct {
+    x: i32,
+    y: i32,
+    mouse_data: u32,
+    flags: u32,
+    time: u32,
+    extra_info: usize,
+};
+
+const WH_KEYBOARD_LL = 13;
 const WH_MOUSE_LL = 14;
+const WM_KEYDOWN = 0x0100;
+const WM_KEYUP = 0x0101;
+const WM_SYSKEYDOWN = 0x0104;
+const WM_SYSKEYUP = 0x0105;
+const WM_LBUTTONDOWN = 0x0201;
+const WM_LBUTTONUP = 0x0202;
+const WM_RBUTTONDOWN = 0x0204;
+const WM_RBUTTONUP = 0x0205;
+const WM_MBUTTONDOWN = 0x0207;
+const WM_MBUTTONUP = 0x0208;
 const WM_MOUSEWHEEL = 0x020A;
+const WM_XBUTTONDOWN = 0x020B;
+const WM_XBUTTONUP = 0x020C;
 const WM_MOUSEHWHEEL = 0x020E;
 const key_count = 256;
 
 pub const repeat_interval_sec: f64 = 0.15;
 
-var wheel_pending = false;
+var pending: Pending = .{};
+
+fn keyboardHook(code: c_int, message: usize, data: isize) callconv(.winapi) isize {
+    if (code == 0) {
+        const event: *const KeyboardHookData = @ptrFromInt(@as(usize, @bitCast(data)));
+        pending.keyboardEvent(message, event.key);
+    }
+    return CallNextHookEx(null, code, message, data);
+}
 
 fn mouseHook(code: c_int, message: usize, data: isize) callconv(.winapi) isize {
-    if (code >= 0 and (message == WM_MOUSEWHEEL or message == WM_MOUSEHWHEEL)) {
-        wheel_pending = true;
+    if (code == 0) {
+        const event: *const MouseHookData = @ptrFromInt(@as(usize, @bitCast(data)));
+        pending.mouseEvent(message, event.mouse_data);
     }
     return CallNextHookEx(null, code, message, data);
 }
@@ -27,56 +65,107 @@ fn mouseHook(code: c_int, message: usize, data: isize) callconv(.winapi) isize {
 pub const Activity = struct {
     is_down: bool,
     triggered: bool,
+    held_repeat: bool = false,
+};
+
+const Pending = struct {
+    down: [key_count]bool = @splat(false),
+    pressed: bool = false,
+    scrolled: bool = false,
+
+    fn keyEvent(self: *Pending, key: usize, is_down: bool) void {
+        if (key == 0 or key >= 0xFF) return;
+        if (is_down and !self.down[key]) self.pressed = true;
+        self.down[key] = is_down;
+    }
+
+    fn keyboardEvent(self: *Pending, message: usize, key: usize) void {
+        switch (message) {
+            WM_KEYDOWN, WM_SYSKEYDOWN => self.keyEvent(key, true),
+            WM_KEYUP, WM_SYSKEYUP => self.keyEvent(key, false),
+            else => {},
+        }
+    }
+
+    fn mouseEvent(self: *Pending, message: usize, mouse_data: u32) void {
+        switch (message) {
+            WM_LBUTTONDOWN, WM_LBUTTONUP => self.keyEvent(0x01, message == WM_LBUTTONDOWN),
+            WM_RBUTTONDOWN, WM_RBUTTONUP => self.keyEvent(0x02, message == WM_RBUTTONDOWN),
+            WM_MBUTTONDOWN, WM_MBUTTONUP => self.keyEvent(0x04, message == WM_MBUTTONDOWN),
+            WM_XBUTTONDOWN, WM_XBUTTONUP => {
+                const buttons = mouse_data >> 16;
+                if (buttons & 1 != 0) self.keyEvent(0x05, message == WM_XBUTTONDOWN);
+                if (buttons & 2 != 0) self.keyEvent(0x06, message == WM_XBUTTONDOWN);
+            },
+            WM_MOUSEWHEEL, WM_MOUSEHWHEEL => self.scrolled = true,
+            else => {},
+        }
+    }
+
+    fn releaseMissingKeys(self: *Pending, down: *const [key_count]bool) void {
+        // Polling may recover a missed release, but must never invent a press.
+        // IME, reserved codes, or stale OS states must not start held rewards.
+        for (&self.down, down) |*tracked, current| {
+            tracked.* = tracked.* and current;
+        }
+    }
 };
 
 const State = struct {
-    previous_down: [key_count]bool = @splat(false),
     next_repeat_at: f64 = 0,
     next_scroll_at: f64 = 0,
 
-    fn update(self: *State, down: *const [key_count]bool, scrolled: bool, now: f64) Activity {
+    fn update(self: *State, input: *Pending, now: f64) Activity {
         var is_down = false;
-        var pressed = false;
-        for (down, &self.previous_down) |current, *previous| {
+        for (input.down) |current| {
             is_down = is_down or current;
-            pressed = pressed or (current and !previous.*);
-            previous.* = current;
         }
 
         const held = is_down and now >= self.next_repeat_at;
+        const pressed = input.pressed;
         if (pressed or held) self.next_repeat_at = now + repeat_interval_sec;
 
-        const scroll = scrolled and now >= self.next_scroll_at;
+        const scroll = input.scrolled and now >= self.next_scroll_at;
         if (scroll) self.next_scroll_at = now + repeat_interval_sec;
+        input.pressed = false;
+        input.scrolled = false;
 
-        return .{ .is_down = is_down, .triggered = pressed or held or scroll };
+        return .{
+            .is_down = is_down,
+            .triggered = pressed or held or scroll,
+            .held_repeat = held and !pressed and !scroll,
+        };
     }
 };
 
 pub const Listener = struct {
-    hook: Hook,
+    mouse_hook: Hook,
+    keyboard_hook: Hook,
     state: State = .{},
 
-    pub fn init() error{MouseHookInstallationFailed}!Listener {
-        wheel_pending = false;
-        const hook = SetWindowsHookExW(WH_MOUSE_LL, mouseHook, GetModuleHandleW(null), 0) orelse
+    pub fn init() error{ MouseHookInstallationFailed, KeyboardHookInstallationFailed }!Listener {
+        pending = .{};
+        const module = GetModuleHandleW(null);
+        const mouse_hook = SetWindowsHookExW(WH_MOUSE_LL, mouseHook, module, 0) orelse
             return error.MouseHookInstallationFailed;
-        return .{ .hook = hook };
+        errdefer _ = UnhookWindowsHookEx(mouse_hook);
+        const keyboard_hook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardHook, module, 0) orelse
+            return error.KeyboardHookInstallationFailed;
+        return .{ .mouse_hook = mouse_hook, .keyboard_hook = keyboard_hook };
     }
 
     pub fn deinit(self: *Listener) void {
-        _ = UnhookWindowsHookEx(self.hook);
-        wheel_pending = false;
+        _ = UnhookWindowsHookEx(self.keyboard_hook);
+        _ = UnhookWindowsHookEx(self.mouse_hook);
+        pending = .{};
     }
 
     pub fn poll(self: *Listener, now: f64) Activity {
         var down: [key_count]bool = @splat(false);
-        // Virtual keys include keyboard keys and all five mouse buttons.
-        for (1..0xFF) |key| {
-            down[key] = GetAsyncKeyState(@intCast(key)) < 0;
+        for (pending.down, 0..) |tracked, key| {
+            if (tracked) down[key] = GetAsyncKeyState(@intCast(key)) < 0;
         }
-        const scrolled = wheel_pending;
-        wheel_pending = false;
-        return self.state.update(&down, scrolled, now);
+        pending.releaseMissingKeys(&down);
+        return self.state.update(&pending, now);
     }
 };

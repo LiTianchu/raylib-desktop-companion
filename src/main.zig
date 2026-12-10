@@ -286,6 +286,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     const fuel_reduce_speed: f32 = 0.03;
     const fuel_per_input: f32 = 0.025;
+    const fuel_per_held_input: f32 = 0.01;
     const max_speed_fuel_threshold: f32 = 0.25;
     const full_speed_move_cooldown: f32 = 0.0165; // 60fps
     const min_speed_move_cooldown: f32 = 0.16;
@@ -505,7 +506,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         player_state.unlocked_stories = story.updateUnlockedEventCount(story_events.items, &player_state);
         const input_activity = input_listener.poll(rl.getTime());
         if (input_activity.triggered) {
-            vehicle.addFuel(fuel_per_input);
+            vehicle.addFuel(if (input_activity.held_repeat) fuel_per_held_input else fuel_per_input);
             prev_input_time = time_passed;
         }
         was_key_down = input_activity.is_down;
