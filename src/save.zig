@@ -11,7 +11,7 @@ pub const Snapshot = struct {
     fn validate(self: Snapshot) !void {
         if (self.version != 1) return error.UnsupportedSaveVersion;
         const state = self.player_state;
-        for ([_]f32{ state.happiness, state.hunger, state.thirst, state.fuel }) |value| {
+        for ([_]f32{ state.happiness, state.nutrition, state.hydration, state.fuel }) |value| {
             if (!std.math.isFinite(value) or value < 0 or value > 1) return error.InvalidSave;
         }
         for ([_]f32{ state.story_progress, self.time_passed }) |value| {
@@ -27,7 +27,7 @@ pub const Store = struct {
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map) !Store {
         const base = environ.get("LOCALAPPDATA") orelse ".";
-        const path = try std.fs.path.join(gpa, &.{ base, "AFTER", "saves" });
+        const path = try std.fs.path.join(gpa, &.{ base, "Tiny Wasteland Chronicler", "saves" });
         std.debug.print("Save path: {s}\n", .{path});
         defer gpa.free(path);
         return .{ .gpa = gpa, .io = io, .dir = try std.Io.Dir.cwd().createDirPathOpen(io, path, .{}) };

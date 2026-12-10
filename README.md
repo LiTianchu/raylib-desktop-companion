@@ -13,7 +13,7 @@ When the girl's status is maintained above a certain threshold, the girl will st
 A cozy Lo-Fi background music will be playing when the game is launched. The player can cycle through the available tracks.
 
 Story progress will increase overtime.
-Player's happiness, hunger and thirst will produce a "Productivity" value, each property has a weightage in the computation (happiness 50%, hunger: 30%, thirst: 20%).
+Player's happiness, nutrition and hydration will produce a "Productivity" value, each property has a weightage in the computation (happiness 50%, nutrition: 30%, hydration: 20%).
 The productivity will affect the speed of story_progress increasing.
 
 The game restores player stats, currency, story progress, and elapsed play time automatically on launch. It saves every 30 seconds and on exit to `%LOCALAPPDATA%\AFTER\saves\autosave.json`, keeping the previous valid save as a recovery backup. Progress advances while the game is running.

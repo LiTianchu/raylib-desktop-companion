@@ -73,6 +73,7 @@ pub fn drawProductivityLabel(
     const side_padding: f32 = 20;
 
     rl.drawRectangleRounded(rect, 0.5, 6, .black);
+    panel_state.hoverRegion("productivity_label", rect);
     drawTextPivoted(
         panel_state.body_font.*,
         "Productivity: ",
@@ -118,8 +119,8 @@ pub fn drawPlayerBars(
     const preview = if (hoveredShopItem(panel_state)) |selected| previewItemEffects(selected, player_state.*) else player_state.*;
     const bars = [_]struct { name: [:0]const u8, progress: f32, preview: f32, full_hsv: rl.Vector3 }{
         .{ .name = "Happiness:", .progress = player_state.happiness, .preview = preview.happiness, .full_hsv = .{ .x = 100, .y = 0.5, .z = 0.95 } },
-        .{ .name = "Hunger:", .progress = player_state.hunger, .preview = preview.hunger, .full_hsv = .{ .x = 40, .y = 0.5, .z = 0.95 } },
-        .{ .name = "Thirst:", .progress = player_state.thirst, .preview = preview.thirst, .full_hsv = .{ .x = 210, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Nutrition:", .progress = player_state.nutrition, .preview = preview.nutrition, .full_hsv = .{ .x = 40, .y = 0.5, .z = 0.95 } },
+        .{ .name = "Hydration:", .progress = player_state.hydration, .preview = preview.hydration, .full_hsv = .{ .x = 210, .y = 0.5, .z = 0.95 } },
     };
     var label_width: f32 = 0;
     for (bars) |bar| {
@@ -220,8 +221,8 @@ pub const PanelState = struct {
     paper_color: *const rl.Color,
     time_passed: *f32,
     happiness: *f32,
-    hunger: *f32,
-    thirst: *f32,
+    nutrition: *f32,
+    hydration: *f32,
     currency: *usize,
     fuel: *f32,
     fuel_bar_alpha: *f32,
@@ -598,6 +599,9 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
             button_height,
         );
         drawNextStoryUnlockProgressBar(state, &next_story_progress, next_story_rect);
+        if (rl.checkCollisionPointRec(state.mouse_pos.*, list_rect)) {
+            state.hoverRegion("next_event_unlocking", next_story_rect);
+        }
     }
     rl.endScissorMode();
 

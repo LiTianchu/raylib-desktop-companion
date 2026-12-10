@@ -20,7 +20,7 @@ pub const CurrencyIncrease = struct {
     }
 };
 
-pub const ThirstRecover = struct {
+pub const HydrationRecover = struct {
     const Self = @This();
     recover_amount: f32,
 
@@ -29,24 +29,24 @@ pub const ThirstRecover = struct {
     }
 
     pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
-        player_state.thirst += self.recover_amount;
-        player_state.thirst = std.math.clamp(player_state.thirst, 0.0, 1.0);
+        player_state.hydration += self.recover_amount;
+        player_state.hydration = std.math.clamp(player_state.hydration, 0.0, 1.0);
     }
 };
 
-pub const ThirstDamage = struct {
+pub const HydrationDamage = struct {
     const Self = @This();
     damage_amount: f32,
     pub fn init(damage_amount: f32) Self {
         return .{ .damage_amount = damage_amount };
     }
     pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
-        player_state.thirst -= self.damage_amount;
-        player_state.thirst = std.math.clamp(player_state.thirst, 0.0, 1.0);
+        player_state.hydration -= self.damage_amount;
+        player_state.hydration = std.math.clamp(player_state.hydration, 0.0, 1.0);
     }
 };
 
-pub const HungerRecover = struct {
+pub const NutritionRecover = struct {
     const Self = @This();
     recover_amount: f32,
 
@@ -55,8 +55,8 @@ pub const HungerRecover = struct {
     }
 
     pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
-        player_state.hunger += self.recover_amount;
-        player_state.hunger = std.math.clamp(player_state.hunger, 0.0, 1.0);
+        player_state.nutrition += self.recover_amount;
+        player_state.nutrition = std.math.clamp(player_state.nutrition, 0.0, 1.0);
     }
 };
 
@@ -91,9 +91,9 @@ pub const ItemEffect = union(enum) {
     const Self = @This();
     currency_increase: CurrencyIncrease,
     happiness_recover: HappinessRecover,
-    hunger_recover: HungerRecover,
-    thirst_recover: ThirstRecover,
-    thirst_damage: ThirstDamage,
+    nutrition_recover: NutritionRecover,
+    hydration_recover: HydrationRecover,
+    hydration_damage: HydrationDamage,
     fuel_recover: FuelRecover,
 
     pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
@@ -164,15 +164,15 @@ pub const InventoryItem = struct {
         for (definition.effects) |eff| {
             switch (eff) {
                 .currency_increase => {},
-                .thirst_damage => |effect| {
+                .hydration_damage => |effect| {
                     if (!std.math.isFinite(effect.damage_amount) or effect.damage_amount < 0) {
                         return error.InvalidDamageAmount;
                     }
                 },
                 inline .happiness_recover,
                 .fuel_recover,
-                .hunger_recover,
-                .thirst_recover,
+                .nutrition_recover,
+                .hydration_recover,
                 => |effect| {
                     if (!std.math.isFinite(effect.recover_amount) or effect.recover_amount < 0) {
                         return error.InvalidRecoverAmount;
@@ -231,12 +231,12 @@ pub const CollectibleItem = struct {
         }
         switch (definition.effect) {
             .currency_increase => {},
-            .thirst_damage => |effect| {
+            .hydration_damage => |effect| {
                 if (!std.math.isFinite(effect.damage_amount) or effect.damage_amount < 0) {
                     return error.InvalidDamageAmount;
                 }
             },
-            inline .happiness_recover, .fuel_recover, .hunger_recover, .thirst_recover => |effect| {
+            inline .happiness_recover, .fuel_recover, .nutrition_recover, .hydration_recover => |effect| {
                 if (!std.math.isFinite(effect.recover_amount) or effect.recover_amount < 0) {
                     return error.InvalidRecoverAmount;
                 }

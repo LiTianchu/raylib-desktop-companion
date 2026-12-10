@@ -31,8 +31,8 @@ pub const Character = struct {
 pub const PlayerState = struct {
     const Self = @This();
     happiness: f32,
-    hunger: f32,
-    thirst: f32,
+    nutrition: f32,
+    hydration: f32,
     fuel: f32,
     currency: usize,
     story_progress: f32,
@@ -40,8 +40,8 @@ pub const PlayerState = struct {
 
     pub fn init(
         happiness: f32,
-        hunger: f32,
-        thirst: f32,
+        nutrition: f32,
+        hydration: f32,
         fuel: f32,
         currency: usize,
         story_progress: f32,
@@ -49,8 +49,8 @@ pub const PlayerState = struct {
     ) Self {
         return .{
             .happiness = happiness,
-            .hunger = hunger,
-            .thirst = thirst,
+            .nutrition = nutrition,
+            .hydration = hydration,
             .fuel = fuel,
             .currency = currency,
             .story_progress = story_progress,
@@ -60,16 +60,16 @@ pub const PlayerState = struct {
 
     pub fn deplete(self: *Self, delta_time: f32) void {
         const happiness_depletion_per_sec: f32 = 1.0 / (120.0 * 60.0);
-        const hunger_depletion_per_sec: f32 = 1.0 / (90.0 * 60.0);
-        const thirst_depletion_per_sec: f32 = 1.0 / (60.0 * 60.0);
+        const nutrition_depletion_per_sec: f32 = 1.0 / (90.0 * 60.0);
+        const hydration_depletion_per_sec: f32 = 1.0 / (60.0 * 60.0);
 
         self.happiness = std.math.clamp(self.happiness - happiness_depletion_per_sec * delta_time, 0.0, 1.0);
-        self.hunger = std.math.clamp(self.hunger - hunger_depletion_per_sec * delta_time, 0.0, 1.0);
-        self.thirst = std.math.clamp(self.thirst - thirst_depletion_per_sec * delta_time, 0.0, 1.0);
+        self.nutrition = std.math.clamp(self.nutrition - nutrition_depletion_per_sec * delta_time, 0.0, 1.0);
+        self.hydration = std.math.clamp(self.hydration - hydration_depletion_per_sec * delta_time, 0.0, 1.0);
     }
 
     pub fn productivity(self: *const Self) f32 {
-        return 0.5 * self.happiness + 0.3 * self.hunger + 0.2 * self.thirst;
+        return 0.5 * self.happiness + 0.3 * self.nutrition + 0.2 * self.hydration;
     }
 
     pub fn advanceStory(self: *Self, delta_time: f32) void {

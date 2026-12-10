@@ -436,7 +436,9 @@ pub fn main(init: std.process.Init) anyerror!void {
     try hover_texts.put("fuel_bar", "The fuel of your vehicle, replenish it by doing work with your PC!");
     try hover_texts.put("status_bars", "The necessary statuses to keep yourself productive.");
     try hover_texts.put("story_unlocked_label", "You are recording the story of the world.");
-    try hover_texts.put("story_unlocked_list", "You have some records to finish, more productivity equals faster writing!");
+    try hover_texts.put("story_unlocked_list", "You have some records to finish, higher productivity equals faster writing!");
+    try hover_texts.put("productivity_label", "Higher productivity equals faster writing!");
+    try hover_texts.put("next_event_unlocking", "You are working on the next record.");
     try hover_texts.put("player_character", "Hey! that's yourself!");
     var panel_state: ui.PanelState = .{
         .screen_width = &screen_width,
@@ -459,8 +461,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         .paper_color = &paper_color,
         .time_passed = &time_passed,
         .happiness = &player_state.happiness,
-        .hunger = &player_state.hunger,
-        .thirst = &player_state.thirst,
+        .nutrition = &player_state.nutrition,
+        .hydration = &player_state.hydration,
         .currency = &player_state.currency,
         .fuel = &player_state.fuel,
         .fuel_bar_alpha = &fuel_bar_alpha,
