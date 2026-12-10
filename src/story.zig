@@ -1,6 +1,7 @@
 const std = @import("std");
 const asset = @import("asset.zig");
 const rl = @import("raylib");
+const player = @import("player.zig");
 
 pub const StoryEvent = struct {
     const Self = @This();
@@ -91,10 +92,28 @@ pub fn loadStoryEventsFromFolder(
     }.lessThan);
 }
 
-pub fn unlockedEventCount(events: []const StoryEvent, progress: f32) usize {
-    var count: usize = 0;
-    for (events) |event| {
-        if (progress >= event.progress_required) count += 1;
+pub fn unlockedEventCount(events: []const StoryEvent, player_state: *player.PlayerState) usize {
+    var count: usize = player_state.unlocked_stories;
+    for (events, 0..) |event, i| {
+        if (player_state.story_progress >= event.progress_required and i >= player_state.unlocked_stories) {
+            _ = player_state.consumeStoryProgress(&event);
+            count += 1;
+        }
     }
     return count;
 }
+
+pub const StoryEventProgress = struct {
+    const Self = @This();
+    progress: f32,
+    story_event: *StoryEvent,
+    index: usize,
+
+    pub fn init(story_event: *StoryEvent, progress: f32, index: usize) Self {
+        return .{
+            .progress = progress,
+            .story_event = story_event,
+            .index = index,
+        };
+    }
+};

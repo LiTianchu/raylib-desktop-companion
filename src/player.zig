@@ -4,6 +4,7 @@ const render = @import("renderer.zig");
 const rl = @import("raylib");
 const asset = @import("asset.zig");
 const item = @import("item.zig");
+const story = @import("story.zig");
 
 pub const Character = struct {
     const Self = @This();
@@ -74,6 +75,26 @@ pub const PlayerState = struct {
     pub fn advanceStory(self: *Self, delta_time: f32) void {
         const story_progress_per_sec: f32 = 1.0;
         self.story_progress += self.productivity() * story_progress_per_sec * delta_time;
+    }
+
+    pub fn consumeStoryProgress(self: *Self, story_event: *const story.StoryEvent) bool {
+        if (self.story_progress < story_event.progress_required) {
+            return false;
+        }
+
+        self.story_progress -= story_event.progress_required;
+        return true;
+    }
+
+    pub fn getCurrentStoryEventProgress(
+        self: *const Self,
+        story_events: *const std.ArrayList(story.StoryEvent),
+    ) story.StoryEventProgress {
+        return .init(
+            &story_events.items[self.unlocked_stories],
+            self.story_progress,
+            self.unlocked_stories,
+        );
     }
 };
 

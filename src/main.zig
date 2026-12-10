@@ -243,7 +243,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
     }
     // End initialize story
-    player_state.unlocked_stories = story.unlockedEventCount(story_events.items, player_state.story_progress);
+    player_state.unlocked_stories = story.unlockedEventCount(story_events.items, &player_state);
 
     // Initialize scene ============================
     const sample_block: *asset.TextureResource = asset_db.texture_db.map.getPtr(block_texture_ids.items[0]) orelse @panic("Block texture list is empty!");
@@ -494,7 +494,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         time_passed += delta_time;
         player_state.deplete(delta_time);
         player_state.advanceStory(delta_time);
-        player_state.unlocked_stories = story.unlockedEventCount(story_events.items, player_state.story_progress);
+        player_state.unlocked_stories = story.unlockedEventCount(story_events.items, &player_state);
         const input_activity = input_listener.poll(rl.getTime());
         if (input_activity.triggered) {
             vehicle.addFuel(fuel_per_input);
