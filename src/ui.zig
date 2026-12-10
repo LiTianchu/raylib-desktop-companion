@@ -62,12 +62,12 @@ fn computeBarColor(progress: f32, full_hsv: rl.Vector3) rl.Color {
     return rgb;
 }
 
-pub fn drawPlayerBars(panel_state: *const PanelState, player_state: *const player.PlayerState, head_position: rl.Vector2) !void {
+pub fn drawPlayerBars(panel_state: *PanelState, player_state: *const player.PlayerState, head_position: rl.Vector2) !void {
     if (!rl.isWindowFocused()) return;
 
     const bar_size: rl.Vector2 = .init(150, 18);
     const bar_spacing: f32 = 10;
-    const head_offset: f32 = 20;
+    const head_offset: f32 = 30;
     const padding: f32 = 25;
     const label_spacing: f32 = 20;
     const font = panel_state.body_font.*;
@@ -93,6 +93,20 @@ pub fn drawPlayerBars(panel_state: *const PanelState, player_state: *const playe
         panel_height,
     );
     rl.drawRectangleRounded(panel_rect, 0.2, 6, .black);
+    panel_state.hoverRegion("status_bars", panel_rect);
+
+    const bubble_tail_width: f32 = 14;
+    const bubble_tail_length: f32 = 23;
+    const panel_base_y = panel_rect.height + panel_rect.y;
+    const panel_mid_x = panel_rect.width / 2 + panel_rect.x;
+
+    // bubble tail
+    rl.drawTriangle(
+        .init(panel_mid_x - bubble_tail_width / 2, panel_base_y),
+        .init(panel_mid_x, panel_base_y + bubble_tail_length),
+        .init(panel_mid_x + bubble_tail_width / 2, panel_base_y),
+        .black,
+    );
 
     for (bars, 0..) |bar, i| {
         const row_y = panel_rect.y + padding + @as(f32, @floatFromInt(i)) * (row_height + bar_spacing);
@@ -148,6 +162,8 @@ pub const PanelState = struct {
     body_font_size: *const f32,
     body_font_color: *const rl.Color,
     accent_font_color: *const rl.Color,
+    danger_font_color: *const rl.Color,
+    info_font_color: *const rl.Color,
     body_font_spacing: *const f32,
     time_passed: *f32,
     wellness: *f32,
@@ -161,6 +177,14 @@ pub const PanelState = struct {
     fuel_bar_fade_config: *const UiFadeConfig,
     inventory_items: *const std.ArrayList(item.InventoryItem),
     texture_db: *const asset.TextureDatabase,
+    hover_texts: *const std.StringHashMap([:0]const u8),
+    hover_text: ?[:0]const u8 = null,
+
+    pub fn hoverRegion(self: *Self, key: []const u8, rect: rl.Rectangle) void {
+        if (rl.checkCollisionPointRec(self.mouse_pos.*, rect)) {
+            self.hover_text = self.hover_texts.get(key);
+        }
+    }
 
     pub fn halfScreenWidth(self: *const Self) i32 {
         return @divTrunc(self.screen_width.*, 2);
@@ -168,24 +192,29 @@ pub const PanelState = struct {
     pub fn halfScreenHeight(self: *const Self) i32 {
         return @divTrunc(self.screen_height.*, 2);
     }
+    pub fn screenCenter(self: *const Self) rl.Vector2 {
+        return .init(@floatFromInt(self.halfScreenWidth()), @floatFromInt(self.halfScreenHeight()));
+    }
 };
 
-pub fn drawGamePanel(state: *const PanelState, player_state: *player.PlayerState) !void {
+pub fn drawGamePanel(state: *PanelState, player_state: *player.PlayerState) !void {
     if (rl.isWindowFocused()) {
         try drawTopBarBg(state);
     }
+    const fuel_rect: rl.Rectangle = .init(
+        @as(f32, @floatFromInt(state.screen_width.*)) / 2 - state.fuel_bar_size.*.x / 2,
+        15,
+        state.fuel_bar_size.*.x,
+        state.fuel_bar_size.*.y,
+    );
     drawStyledBar(
         state.fuel.*,
-        .init(
-            @as(f32, @floatFromInt(state.screen_width.*)) / 2 - state.fuel_bar_size.*.x / 2,
-            15,
-            state.fuel_bar_size.*.x,
-            state.fuel_bar_size.*.y,
-        ),
+        fuel_rect,
         state.fuel_bar_alpha.*,
         state.fuel_bar_fill_color.*,
     );
     if (rl.isWindowFocused()) {
+        state.hoverRegion("fuel_bar", fuel_rect);
         try drawShopInventory(state, player_state);
         try drawStandaloneLabels(state);
     }
@@ -193,7 +222,7 @@ pub fn drawGamePanel(state: *const PanelState, player_state: *player.PlayerState
 
 pub fn drawTopBarBg(state: *const PanelState) !void {
     rl.drawRectangle(0, 0, state.screen_width.*, 50, .black);
-    rl.drawRectangle(0, 50, state.screen_width.*, 5, .dark_blue);
+    rl.drawRectangle(0, 50, state.screen_width.*, 5, .ray_white);
 }
 
 pub fn drawStyledBar(progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
@@ -228,12 +257,13 @@ fn drawStyledBarPreview(progress: f32, rect: rl.Rectangle, alpha: f32, fill_colo
     ), rl.fade(if (target < current) .red else .blue, alpha));
 }
 
-pub fn drawShopInventory(state: *const PanelState, player_state: *player.PlayerState) !void {
+pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) !void {
     var hover_cell: rl.Vector2 = .init(0, 0);
     const cells_x = shop_cells_x;
     const cells_y = shop_cells_y;
     const cell_padding: f32 = 10;
     const cell_size = shop_cell_size;
+    state.hoverRegion("shop", .init(shop_panel_offset.x, shop_panel_offset.y, cells_x * cell_size, cells_y * cell_size));
 
     rl.drawRectangle(
         @trunc(shop_panel_offset.x),
@@ -255,7 +285,7 @@ pub fn drawShopInventory(state: *const PanelState, player_state: *player.PlayerS
         cells_x * cell_size + shop_panel_offset.x,
         shop_panel_offset.y,
         700,
-        400,
+        420,
     );
 
     const selected_cell_index: isize = if (hoveredShopCell(state.mouse_pos.*)) |index| @intCast(index) else -1;
@@ -338,7 +368,7 @@ pub fn drawShopInventory(state: *const PanelState, player_state: *player.PlayerS
         var item_cost_text_buf: [64]u8 = undefined;
         const item_cost_text = try std.mem.printSentinel(
             &item_cost_text_buf,
-            "Cost: {} Empty Bullet Shells",
+            "Cost: \n{} Empty Bullet Shells",
             .{selected_item.cost},
             0,
         );
@@ -353,6 +383,7 @@ pub fn drawShopInventory(state: *const PanelState, player_state: *player.PlayerS
             @trunc(info_box_rect.height),
             .black,
         );
+        state.hoverRegion("shop", .init(info_box_rect.x, info_box_rect.y, longest_text_width, info_box_rect.height));
 
         const aligned_x = cell_size * cells_x + shop_panel_offset.x + 20;
         drawTextPivoted(
@@ -394,7 +425,7 @@ pub fn drawShopInventory(state: *const PanelState, player_state: *player.PlayerS
             0,
             state.body_font_size.*,
             state.body_font_spacing.*,
-            state.body_font_color.*,
+            state.info_font_color.*,
         );
 
         drawTextPivoted(
@@ -408,12 +439,12 @@ pub fn drawShopInventory(state: *const PanelState, player_state: *player.PlayerS
             0,
             state.body_font_size.*,
             state.body_font_spacing.*,
-            state.body_font_color.*,
+            if (player.canAffordShopItem(selected_item, player_state)) state.body_font_color.* else state.danger_font_color.*,
         );
     }
 }
 
-pub fn drawStandaloneLabels(state: *const PanelState) !void {
+pub fn drawStandaloneLabels(state: *PanelState) !void {
     var currency_text_buf: [64]u8 = undefined;
     const currency: usize = state.currency.*;
     const currency_text = try std.mem.printSentinel(
@@ -422,18 +453,13 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
         .{currency},
         0,
     );
-    var mouse_pos_text_buf: [64]u8 = undefined;
-    const mouse_pos_text = try std.mem.printSentinel(
-        &mouse_pos_text_buf,
-        "Mouse position: ({}, {})",
-        .{ state.mouse_pos.x, state.mouse_pos.y },
-        0,
-    );
+
     var time_text_buf: [64]u8 = undefined;
+    const total_seconds: u64 = @intFromFloat(state.time_passed.*);
     const time_text = try std.mem.printSentinel(
         &time_text_buf,
-        "Time Passed: {d:.0} Secs",
-        .{state.time_passed.*},
+        "{d:0>2}:{d:0>2}:{d:0>2}",
+        .{ total_seconds / 3600, (total_seconds / 60) % 60, total_seconds % 60 },
         0,
     );
 
@@ -447,6 +473,8 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
         state.body_font_spacing.*,
         state.body_font_color.*,
     );
+    const currency_size = rl.measureTextEx(state.body_font.*, currency_text, state.body_font_size.*, state.body_font_spacing.*);
+    state.hoverRegion("currency_label", .init(20, 10, currency_size.x, currency_size.y));
 
     if (hoveredShopItem(state)) |selected| {
         var cost_text_buf: [64]u8 = undefined;
@@ -460,15 +488,15 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
             0,
             state.body_font_size.*,
             state.body_font_spacing.*,
-            .red,
+            state.danger_font_color.*,
         );
     }
 
     drawTextPivoted(
         state.body_font.*,
-        mouse_pos_text,
-        Direction.bottom_left,
-        helper.vector2FromInts(20, state.screen_height.* - 10),
+        "Time Passed: ",
+        Direction.bottom_right,
+        helper.vector2FromInts(state.screen_width.* - 170, state.screen_height.* - 10),
         0,
         state.body_font_size.*,
         state.body_font_spacing.*,
@@ -486,18 +514,54 @@ pub fn drawStandaloneLabels(state: *const PanelState) !void {
         state.body_font_color.*,
     );
 
+    // rl.drawFPS(@divTrunc(state.screen_width.*, 2) - 30, 32);
+}
+
+pub fn drawHoverText(state: *const PanelState) !void {
+    if (!rl.isWindowFocused()) return;
+
+    if (state.hover_text) |text| {
+        // Wrap into the left half of the footer, leaving room for the clock.
+        const max_width = @max(1, @as(f32, @floatFromInt(state.halfScreenWidth())) - 40);
+        var buffer: [1024]u8 = undefined;
+        var length: usize = 0;
+        var line_start: usize = 0;
+        var words = std.mem.tokenizeScalar(u8, text, ' ');
+        while (words.next()) |word| {
+            const separator = length;
+            const candidate = try std.mem.printSentinel(buffer[length..], "{s}{s}", .{ if (length == 0) "" else " ", word }, 0);
+            length += candidate.len;
+            const line_width = rl.measureTextEx(state.body_font.*, buffer[line_start..length :0], state.body_font_size.*, state.body_font_spacing.*).x;
+            if (separator > line_start and line_width > max_width) {
+                buffer[separator] = '\n';
+                line_start = separator + 1;
+            }
+        }
+        buffer[length] = 0;
+        const wrapped_text = buffer[0..length :0];
+        drawTextPivoted(
+            state.body_font.*,
+            wrapped_text,
+            Direction.bottom_left,
+            helper.vector2FromInts(20, state.screen_height.* - 10),
+            0,
+            state.body_font_size.*,
+            state.body_font_spacing.*,
+            state.body_font_color.*,
+        );
+        return;
+    }
+
     drawTextPivoted(
         state.body_font.*,
-        "Unfocus this app to hide the Text & Panels!",
-        Direction.bottom,
-        helper.vector2FromInts(state.halfScreenWidth(), state.screen_height.* - 10),
+        "Unfocus this APP to hide the Panels | Press ESC to exit",
+        Direction.bottom_left,
+        helper.vector2FromInts(20, state.screen_height.* - 10),
         0,
         state.body_font_size.*,
         state.body_font_spacing.*,
         state.body_font_color.*,
     );
-
-    // rl.drawFPS(@divTrunc(state.screen_width.*, 2) - 30, 32);
 }
 
 pub fn drawTextPivoted(
@@ -563,4 +627,64 @@ pub fn getSelectedItem(selected_cell_index: isize, state: *const PanelState) !*c
 
     const selected_item: *const item.InventoryItem = &state.inventory_items.items[index];
     return selected_item;
+}
+
+pub fn drawConfirmPanel(state: *const PanelState, text: [:0]const u8, comptime on_yes: fn () void, comptime on_no: fn () void) void {
+    if (!rl.isWindowFocused()) {
+        return;
+    }
+    const panel_size: rl.Vector2 = .init(500, 300);
+    const button_size: rl.Vector2 = .init(150, 50);
+    const button_gap_x: f32 = 70;
+    const screen_center: rl.Vector2 = state.screenCenter();
+    const panel_rect: rl.Rectangle = .init(screen_center.x - panel_size.x / 2, screen_center.y - panel_size.y / 2, panel_size.x, panel_size.y);
+    const button_y: f32 = panel_rect.y + panel_rect.height - 100;
+    const panel_mid_x: f32 = panel_rect.x + panel_rect.width / 2;
+
+    rl.drawRectangleRounded(panel_rect, 0.2, 6, .black);
+
+    drawTextPivoted(
+        state.body_font.*,
+        text,
+        Direction.top,
+        .init(panel_mid_x, panel_rect.y + 50),
+        0,
+        state.body_font_size.*,
+        state.body_font_spacing.*,
+        state.body_font_color.*,
+    );
+
+    const no_btn_rect: rl.Rectangle = .init(
+        panel_mid_x - button_gap_x / 2 - button_size.x,
+        button_y,
+        button_size.x,
+        button_size.y,
+    );
+    const yes_btn_rect: rl.Rectangle = .init(
+        panel_mid_x + button_gap_x / 2,
+        button_y,
+        button_size.x,
+        button_size.y,
+    );
+
+    const no_clicked: bool = rgui.button(no_btn_rect, "NO");
+    const yes_clicked: bool = rgui.button(yes_btn_rect, "YES");
+
+    if (yes_clicked) {
+        on_yes();
+        return;
+    }
+    if (no_clicked) {
+        on_no();
+        return;
+    }
+}
+
+pub fn setGuiGlobalTheme(state: *const PanelState) void {
+    rgui.setFont(state.body_font.*);
+    rgui.setStyle(.default, .text_size, @trunc(state.body_font_size.*));
+    rgui.setStyle(.default, .text_spacing, @trunc(state.body_font_spacing.*));
+    rgui.setStyle(.button, .text_color_normal, rl.colorToInt(.black));
+    rgui.setStyle(.button, .text_color_pressed, rl.colorToInt(.black));
+    rgui.setStyle(.button, .text_color_focused, rl.colorToInt(.black));
 }

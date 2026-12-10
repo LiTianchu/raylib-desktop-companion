@@ -17,12 +17,24 @@ extern "user32" fn SystemParametersInfoW(action: c_uint, param: c_uint, pv: ?*an
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow
 const SPI_GETWORKAREA = 0x0030;
 
+// App close control
+var player_want_close: bool = false;
+var game_running: bool = true;
+
 fn getWorkArea() ?WORKRECT {
     var wa: WORKRECT = undefined;
     if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0) == 0) {
         return null;
     }
     return wa;
+}
+
+fn closeExitConfirmation() void {
+    player_want_close = false;
+}
+
+fn closeApp() void {
+    game_running = false;
 }
 
 pub fn main(init: std.process.Init) anyerror!void {
@@ -374,9 +386,18 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     const body_font_color: rl.Color = .ray_white;
     const accent_font_color: rl.Color = .init(150, 247, 239, 255);
+    const danger_font_color: rl.Color = .init(198, 69, 69, 255);
+    const info_font_color: rl.Color = .init(159, 187, 242, 255);
     const body_font_spacing: f32 = 0.4 * scale;
     var mouse_pos: rl.Vector2 = .init(0, 0);
-    const panel_state: ui.PanelState = .{
+    var hover_texts: std.StringHashMap([:0]const u8) = .init(gpa);
+    defer hover_texts.deinit();
+    try hover_texts.put("currency_label", "Mysterious object of the old world, can be used to exchange stuff.");
+    try hover_texts.put("shop", "Some good stuff here for exchange.");
+    try hover_texts.put("fuel_bar", "The fuel of your vehicle, fill it by doing work with your PC!");
+    try hover_texts.put("status_bars", "The necessary statuses to keep yourself productive.");
+    try hover_texts.put("player_character", "Hey! that's yourself!");
+    var panel_state: ui.PanelState = .{
         .screen_width = &screen_width,
         .screen_height = &screen_height,
         .mouse_pos = &mouse_pos,
@@ -385,6 +406,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         .body_font_size = &body_font_size,
         .body_font_color = &body_font_color,
         .accent_font_color = &accent_font_color,
+        .danger_font_color = &danger_font_color,
+        .info_font_color = &info_font_color,
         .body_font_spacing = &body_font_spacing,
         .time_passed = &time_passed,
         .wellness = &player_state.wellness,
@@ -398,14 +421,20 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fuel_bar_fade_config = &fuel_bar_fade_config,
         .inventory_items = &inventory_items,
         .texture_db = &asset_db.texture_db,
+        .hover_texts = &hover_texts,
     };
     // End initialize UI drawing =======================
 
     var input_listener = try background_input.Listener.init();
+
     defer input_listener.deinit();
 
     // Main game loop
-    while (!rl.windowShouldClose()) { // Detect window close button or ESC key
+    while (game_running) {
+        if (rl.windowShouldClose()) {
+            player_want_close = true;
+        }
+
         // Variable update =================
         const delta_time = rl.getFrameTime();
         time_passed += delta_time;
@@ -481,6 +510,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         rl.clearBackground(.blank);
 
         // draw the render texture on screen
+        ui.setGuiGlobalTheme(&panel_state);
         rl.drawTexturePro(
             render_texture.texture,
             draw_src,
@@ -500,11 +530,23 @@ pub fn main(init: std.process.Init) anyerror!void {
                 .window_mouse_passthrough = true,
             });
         }
+        panel_state.hover_text = null;
+        const character_frame = player_char_draw_job.rect.?;
+        panel_state.hoverRegion("player_character", .init(
+            draw_dest.x + (player_char.position.x - character_frame.width / 2) * scale,
+            draw_dest.y + (player_char.position.y - character_frame.height) * scale,
+            character_frame.width * scale,
+            character_frame.height * scale,
+        ));
         try ui.drawGamePanel(&panel_state, &player_state);
         try ui.drawPlayerBars(&panel_state, &player_state, .init(
             player_char.position.x * scale,
             (player_char.position.y - player_char_draw_job.rect.?.height) * scale,
         ));
+        try ui.drawHoverText(&panel_state);
+        if (player_want_close) {
+            ui.drawConfirmPanel(&panel_state, "Do you wish to EXIT?", closeApp, closeExitConfirmation);
+        }
         // End actual draw ==================
     }
 }
