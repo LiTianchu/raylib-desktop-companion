@@ -11,6 +11,7 @@ const item = @import("item.zig");
 const story = @import("story.zig");
 const save = @import("save.zig");
 const background_input = @import("background_input.zig");
+const motion = @import("motion.zig");
 const Vehicle = @import("vehicle.zig").Vehicle;
 const Scene = @import("scene.zig").Scene;
 const WORKRECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
@@ -51,7 +52,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         std.log.warn("Could not open save folder: {s}", .{@errorName(err)});
         break :blk null;
     };
-    defer if (save_store) |*store| store.deinit();
+    defer if (save_store) |*store| {
+        store.deinit();
+    };
     if (save_store) |*store| {
         if (store.load() catch |err| blk: {
             std.log.warn("Could not restore save: {s}", .{@errorName(err)});
@@ -239,9 +242,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     const min_collectible_spawn_distance = 200;
     const max_collectible_spawn_distance = 400;
-    const initial_collectible_spawn_distance =
-        min_collectible_spawn_distance +
-        rand.float(f32) * (max_collectible_spawn_distance - min_collectible_spawn_distance);
+    const initial_collectible_spawn_distance = helper.randf_range(rand, min_collectible_spawn_distance, max_collectible_spawn_distance);
     // End initialize collectibles
 
     // Initialize inventory ==================
@@ -295,12 +296,50 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     defer scene.deinit();
 
+    const layer1_min_spawn_dist = 80;
+    const layer1_max_spawn_dist = 120;
+    const layer1_z_order = -2000;
+    const layer2_min_spawn_dist = 60;
+    const layer2_max_spawn_dist = 90;
+    const layer2_z_order = -2001;
+    const layer3_min_spawn_dist = 30;
+    const layer3_max_spawn_dist = 60;
+    const layer3_z_order = -2002;
+    try scene.addParallaxLayer(
+        .init(
+            0.25,
+            helper.randf_range(rand, layer1_min_spawn_dist, layer1_max_spawn_dist),
+            layer1_min_spawn_dist,
+            layer1_max_spawn_dist,
+            &parallax_texture_ids,
+            &parallax_weight_cumsum,
+            layer1_z_order,
+        ),
+    );
+    try scene.addParallaxLayer(.init(
+        0.5,
+        helper.randf_range(rand, layer2_min_spawn_dist, layer2_max_spawn_dist),
+        layer2_min_spawn_dist,
+        layer2_max_spawn_dist,
+        &parallax_texture_ids,
+        &parallax_weight_cumsum,
+        layer2_z_order,
+    ));
+
+    try scene.addParallaxLayer(.init(
+        0.75,
+        helper.randf_range(rand, layer3_min_spawn_dist, layer3_max_spawn_dist),
+        layer3_min_spawn_dist,
+        layer3_max_spawn_dist,
+        &parallax_texture_ids,
+        &parallax_weight_cumsum,
+        layer3_z_order,
+    ));
     // End initialize scene =======================
 
     // Vehicle Object and Player Object data ===================
     // Vehicle Object data
-    const move_speed: f32 = 60;
-    const next_move_time: f32 = 0.0;
+    const move_speed: f32 = 240;
     const vehicle_y_offset: f32 = 2.5;
     const vehicle_position: rl.Vector2 = .init(
         render_texture_size.x / 2.0,
@@ -310,8 +349,6 @@ pub fn main(init: std.process.Init) anyerror!void {
     const fuel_per_input: f32 = 0.025;
     const fuel_per_held_input: f32 = 0.01;
     const max_speed_fuel_threshold: f32 = 0.25;
-    const full_speed_move_cooldown: f32 = 0.0165; // 60fps
-    const min_speed_move_cooldown: f32 = 0.16;
     const wheel_separation: f32 = 46;
     const wheel_lifting_y: f32 = 5;
     const wheel_center_offset_x: f32 = -1;
@@ -378,7 +415,6 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     var vehicle: Vehicle = .init(
         move_speed,
-        next_move_time,
         vehicle_position,
         &player_state.fuel,
         fuel_reduce_speed,
@@ -533,6 +569,10 @@ pub fn main(init: std.process.Init) anyerror!void {
         };
     };
 
+    // global clock to control movement
+    // prevents visual jittering due to uneven movement pace in pixel art
+    var movement_clock: motion.FixedStep = .{};
+
     // Main game loop
     while (game_running) {
         if (rl.windowShouldClose()) {
@@ -556,15 +596,14 @@ pub fn main(init: std.process.Init) anyerror!void {
         mouse_pos = rl.getMousePosition();
 
         rl.updateMusicStream(music_track);
-        if (vehicle.consumeFuel(delta_time)) {
-            std.debug.print("[INFO] Fuel ran out!\n", .{});
-        }
-
-        vehicle.computeNextMoveCooldown(min_speed_move_cooldown, full_speed_move_cooldown);
-        if (vehicle.fuel.* > 0 and time_passed >= vehicle.next_move_time) {
+        movement_clock.addFrame(delta_time);
+        while (movement_clock.tick()) {
+            if (vehicle.consumeFuel(motion.FixedStep.delta_time)) {
+                std.debug.print("[INFO] Fuel ran out!\n", .{});
+            }
             try scene.move(
                 rand,
-                @round(vehicle.move_speed * delta_time),
+                vehicle.currentMoveSpeed() * motion.FixedStep.delta_time,
                 &asset_db.texture_db,
                 &object_texture_ids,
                 &object_weight_cumsum,
@@ -577,13 +616,11 @@ pub fn main(init: std.process.Init) anyerror!void {
                     .collectible_z_order = collectible_z_order,
                 },
             );
-            vehicle.prev_move_time = time_passed;
+            try scene.updateCollision(player_char.collider, &player_state, player.handlePickup);
         }
         // End variable update ======================
 
         // Per-frame preparation for drawing ======================
-        // Collision update
-        try scene.updateCollision(player_char.collider, &player_state, player.handlePickup);
         time_since_save += delta_time;
         if (time_since_save >= save.autosave_interval) {
             if (save_store) |*store| {
@@ -613,7 +650,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         draw_jobs.clearRetainingCapacity();
         // all the blocks, all the items, and the vehicle(3) + character(1)
         try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 4);
-        try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db, block_z_order);
+        try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db, block_z_order, movement_clock.stepProgress());
         const vehicle_draw_jobs: [3]render.DrawJob = try vehicle.drawJobs(&asset_db.texture_db, vehicle_z_order);
         const player_char_draw_job = try player_char.frameDrawJob(&asset_db.texture_db, player_char_z_order);
         draw_jobs.appendAssumeCapacity(vehicle_draw_jobs[0]);

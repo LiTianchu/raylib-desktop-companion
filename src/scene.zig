@@ -6,6 +6,7 @@ const asset = @import("asset.zig");
 const helper = @import("helper.zig");
 const item = @import("item.zig");
 const player = @import("player.zig");
+const motion = @import("motion.zig");
 
 const EntityType = enum {
     decoration,
@@ -43,6 +44,7 @@ pub const Scene = struct {
     max_collectible_spawn_distance: f32,
     parallax_layers: std.ArrayList(ParallaxLayer),
     curr_entity_id: usize,
+    ground_scroll: motion.PixelScroll = .{},
 
     pub fn init(
         gpa: std.mem.Allocator,
@@ -134,7 +136,16 @@ pub const Scene = struct {
         collectible_weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) anyerror!void {
-        // std.debug.print("Move amount: {}\n", .{move_amount});
+        const ground_pixels = self.ground_scroll.advance(move_amount);
+        for (0..self.scene_blocks.len) |i| {
+            self.scene_blocks.atPtr(i).move(ground_pixels);
+        }
+        for (self.spawned_entities.items) |*e| {
+            if (e.enabled and e.parallax_ratio == 0) {
+                e.move(ground_pixels);
+            }
+        }
+
         self.collectible_spawn_distance -= move_amount;
         for (self.parallax_layers.items) |*p_layer| {
             try p_layer.move(
@@ -147,13 +158,11 @@ pub const Scene = struct {
                 &self.curr_entity_id,
                 &self.scene_blocks,
                 self.horizon_y,
-                object_depth,
             );
         }
         // std.debug.print("Remaining dist: {}\n", .{self.collectible_spawn_distance});
         if (self.collectible_spawn_distance <= 0) {
-            self.collectible_spawn_distance = self.min_collectible_spawn_distance +
-                rand.float(f32) * (self.max_collectible_spawn_distance - self.min_collectible_spawn_distance);
+            self.collectible_spawn_distance = helper.randf_range(rand, self.min_collectible_spawn_distance, self.max_collectible_spawn_distance);
             // std.debug.print("Next spawn: {}\n", .{self.collectible_spawn_distance});
             try self.spawnCollectible(
                 rand,
@@ -162,15 +171,6 @@ pub const Scene = struct {
                 collectible_weight_cumsum,
                 object_depth,
             );
-        }
-
-        for (0..self.scene_blocks.len) |i| {
-            var blk: *SceneBlock = self.scene_blocks.atPtr(i);
-            blk.position.x -= move_amount;
-        }
-
-        for (self.spawned_entities.items) |*e| {
-            e.position.x -= move_amount;
         }
 
         const front: SceneBlock = self.scene_blocks.front() orelse return SceneError.BlockNotFound;
@@ -185,19 +185,37 @@ pub const Scene = struct {
         result: *std.ArrayList(render.DrawJob),
         texture_db: *const asset.TextureDatabase,
         block_z_order: isize,
+        step_progress: f32,
     ) !void {
+        const ground_offset = self.ground_scroll.drawOffsetX(step_progress);
         for (0..self.scene_blocks.len) |i| {
             const blk = self.scene_blocks.atPtr(i);
-            const job = try blk.renderer.drawJob(texture_db, blk.position, block_z_order);
+            var position = blk.position;
+            position.x += ground_offset;
+            const job = try blk.renderer.drawJob(texture_db, position, block_z_order);
             result.appendAssumeCapacity(job);
         }
         for (self.spawned_entities.items) |e| {
             if (!e.enabled) {
                 continue;
             }
-            const job = try e.renderer.drawJob(texture_db, e.position, e.z_order);
+            var position = e.position;
+            position.x += self.drawOffsetX(e.parallax_ratio, step_progress);
+            const job = try e.renderer.drawJob(texture_db, position, e.z_order);
             result.appendAssumeCapacity(job);
         }
+    }
+
+    fn drawOffsetX(self: *const Self, parallax_ratio: f32, step_progress: f32) f32 {
+        if (parallax_ratio == 0) {
+            return self.ground_scroll.drawOffsetX(step_progress);
+        }
+        for (self.parallax_layers.items) |*layer| {
+            if (layer.parallax_ratio == parallax_ratio) {
+                return layer.scroll.drawOffsetX(step_progress);
+            }
+        }
+        unreachable;
     }
 
     fn pave(
@@ -236,13 +254,13 @@ pub const Scene = struct {
         weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) !void {
-        const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
+        const rand_val: f32 = helper.randf_range(rand, 0, weight_cumsum.last() orelse 0);
         const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, weight_cumsum);
         const item_data = collectible_items.items[rand_index];
         const texture_id = item_data.texture_id;
 
         const last_scene_block: SceneBlock = self.scene_blocks.back() orelse unreachable;
-        const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x / 3;
+        const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x;
         const spawn_position_y: f32 = self.horizon_y;
         const spawn_position: rl.Vector2 = .init(spawn_position_x, spawn_position_y);
 
@@ -298,14 +316,14 @@ pub const Scene = struct {
         const cell_size = helper.computeCellSize(size, self.stratified_cells_x, self.stratified_cells_y);
 
         for (0..spawn_count) |_| {
-            const rand_val: f32 = rand.float(f32) * (weight_cumsum.last() orelse 0);
+            const rand_val: f32 = helper.randf_range(rand, 0, weight_cumsum.last() orelse 0);
             const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, weight_cumsum);
             const texture_id: usize = object_texture_ids.items[rand_index];
 
             const strat_x: f32 = @floatFromInt(rand.intRangeAtMost(usize, 0, self.stratified_cells_x - 1));
             const strat_y: f32 = @floatFromInt(rand.intRangeAtMost(usize, 0, self.stratified_cells_y - 1));
-            const cell_x = rand.float(f32) * cell_size.x;
-            const cell_y = rand.float(f32) * cell_size.y;
+            const cell_x = helper.randf_range(rand, 0, cell_size.x);
+            const cell_y = helper.randf_range(rand, 0, cell_size.y);
             const pos_in_blk = rl.Vector2.init(cell_size.x * strat_x + cell_x, cell_size.y * strat_y + cell_y);
             const pos_in_scene = pos_in_blk.add(position);
             // Equal Y stays in the background; only objects below the vehicle are foreground.
@@ -408,6 +426,10 @@ pub const SceneBlock = struct {
     pub fn init(position: rl.Vector2, size: rl.Vector2, renderer: render.ImageRenderer) Self {
         return .{ .position = position, .size = size, .renderer = renderer };
     }
+
+    pub fn move(self: *Self, move_amount: f32) void {
+        self.position.x -= move_amount;
+    }
 };
 
 pub const SpawnedEntity = struct {
@@ -445,6 +467,10 @@ pub const SpawnedEntity = struct {
             .item_data = item_data,
         };
     }
+
+    pub fn move(self: *Self, move_amount: f32) void {
+        self.position.x -= move_amount;
+    }
 };
 
 pub const ParallaxLayer = struct {
@@ -455,6 +481,8 @@ pub const ParallaxLayer = struct {
     max_spawn_distance: f32,
     texture_ids: *const std.ArrayList(res.TextureId),
     weight_cumsum: *const std.ArrayList(f32),
+    z_order: isize,
+    scroll: motion.PixelScroll = .{},
 
     pub fn init(
         parallax_ratio: f32,
@@ -463,6 +491,7 @@ pub const ParallaxLayer = struct {
         max_spawn_distance: f32,
         texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
+        z_order: isize,
     ) Self {
         return .{
             .parallax_ratio = parallax_ratio,
@@ -471,6 +500,7 @@ pub const ParallaxLayer = struct {
             .max_spawn_distance = max_spawn_distance,
             .texture_ids = texture_ids,
             .weight_cumsum = weight_cumsum,
+            .z_order = z_order,
         };
     }
 
@@ -487,13 +517,18 @@ pub const ParallaxLayer = struct {
         curr_entity_id: *usize,
         scene_blocks: *const std.Deque(SceneBlock),
         horizon_y: f32,
-        object_depth: ObjectDepth,
     ) !void {
-        self.spawn_distance -= move_amount;
+        const distance = move_amount * (1 - self.parallax_ratio);
+        const pixels = self.scroll.advance(distance);
+        for (spawned_entities.items) |*e| {
+            if (e.enabled and e.parallax_ratio == self.parallax_ratio) {
+                e.move(pixels);
+            }
+        }
+        self.spawn_distance -= distance;
         if (self.spawn_distance <= 0) {
-            self.spawn_distance = self.min_spawn_distance +
-                rand.float(f32) * (self.max_spawn_distance - self.min_spawn_distance);
-            try self.spawn(gpa, rand, spawned_entities, disabled_entities, texture_db, curr_entity_id, scene_blocks, horizon_y, object_depth);
+            self.spawn_distance = helper.randf_range(rand, self.min_spawn_distance, self.max_spawn_distance);
+            try self.spawn(gpa, rand, spawned_entities, disabled_entities, texture_db, curr_entity_id, scene_blocks, horizon_y);
         }
     }
 
@@ -507,14 +542,13 @@ pub const ParallaxLayer = struct {
         curr_entity_id: *usize,
         scene_blocks: *const std.Deque(SceneBlock),
         horizon_y: f32,
-        object_depth: ObjectDepth,
     ) !void {
-        const rand_val: f32 = rand.float(f32) * (self.weight_cumsum.last() orelse 0);
+        const rand_val: f32 = helper.randf_range(rand, 0, self.weight_cumsum.last() orelse 0);
         const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, self.weight_cumsum);
         const texture_id = self.texture_ids.items[rand_index];
 
         const last_scene_block: SceneBlock = scene_blocks.back() orelse unreachable;
-        const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x / 3;
+        const spawn_position_x: f32 = last_scene_block.position.x + last_scene_block.size.x;
         const spawn_position_y: f32 = horizon_y;
         const spawn_position: rl.Vector2 = .init(spawn_position_x, spawn_position_y);
 
@@ -529,7 +563,7 @@ pub const ParallaxLayer = struct {
             var recycled_entity: *SpawnedEntity = &spawned_entities.items[disabled_entity_index];
             // reactivate the entity
             recycled_entity.position = spawn_position;
-            recycled_entity.z_order = object_depth.collectible_z_order;
+            recycled_entity.z_order = self.z_order;
             recycled_entity.size = texture_size;
             recycled_entity.renderer = .init(texture_id, null);
             recycled_entity.enabled = true;
@@ -542,10 +576,10 @@ pub const ParallaxLayer = struct {
                 curr_entity_id.*,
                 spawn_position,
                 self.parallax_ratio,
-                object_depth.collectible_z_order,
+                self.z_order,
                 texture_size,
                 .init(texture_id, null),
-                EntityType.collectible,
+                EntityType.decoration,
                 true,
                 null,
             );

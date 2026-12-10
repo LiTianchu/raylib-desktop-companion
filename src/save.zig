@@ -9,13 +9,19 @@ pub const Snapshot = struct {
     time_passed: f32,
 
     fn validate(self: Snapshot) !void {
-        if (self.version != 1) return error.UnsupportedSaveVersion;
+        if (self.version != 1) {
+            return error.UnsupportedSaveVersion;
+        }
         const state = self.player_state;
         for ([_]f32{ state.happiness, state.nutrition, state.hydration, state.fuel }) |value| {
-            if (!std.math.isFinite(value) or value < 0 or value > 1) return error.InvalidSave;
+            if (!std.math.isFinite(value) or value < 0 or value > 1) {
+                return error.InvalidSave;
+            }
         }
         for ([_]f32{ state.story_progress, self.time_passed }) |value| {
-            if (!std.math.isFinite(value) or value < 0) return error.InvalidSave;
+            if (!std.math.isFinite(value) or value < 0) {
+                return error.InvalidSave;
+            }
         }
     }
 };
@@ -49,7 +55,9 @@ pub const Store = struct {
     pub fn load(self: *const Store) !?Snapshot {
         return self.read("autosave.json") catch |primary_error| {
             return self.read("autosave.backup.json") catch |backup_error| {
-                if (primary_error == error.FileNotFound and backup_error == error.FileNotFound) return null;
+                if (primary_error == error.FileNotFound and backup_error == error.FileNotFound) {
+                    return null;
+                }
                 return primary_error;
             };
         };

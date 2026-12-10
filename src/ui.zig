@@ -15,7 +15,9 @@ const shop_panel_offset: rl.Vector2 = .init(0, 55);
 fn hoveredShopCell(mouse_pos: rl.Vector2) ?usize {
     const x = mouse_pos.x - shop_panel_offset.x;
     const y = mouse_pos.y - shop_panel_offset.y;
-    if (x < 0 or y < 0 or x >= shop_cells_x * shop_cell_size or y >= shop_cells_y * shop_cell_size) return null;
+    if (x < 0 or y < 0 or x >= shop_cells_x * shop_cell_size or y >= shop_cells_y * shop_cell_size) {
+        return null;
+    }
 
     const column: usize = @intFromFloat(x / shop_cell_size);
     const row: usize = @intFromFloat(y / shop_cell_size);
@@ -23,15 +25,21 @@ fn hoveredShopCell(mouse_pos: rl.Vector2) ?usize {
 }
 
 fn hoveredShopItem(state: *const PanelState) ?*const item.InventoryItem {
-    if (state.selected_story != null) return null;
+    if (state.selected_story != null) {
+        return null;
+    }
     const index = hoveredShopCell(state.mouse_pos.*) orelse return null;
-    if (index >= state.inventory_items.items.len) return null;
+    if (index >= state.inventory_items.items.len) {
+        return null;
+    }
     return &state.inventory_items.items[index];
 }
 
 fn previewItemEffects(selected: *const item.InventoryItem, current: player.PlayerState) player.PlayerState {
     var preview = current;
-    for (selected.effects.items) |effect| effect.takeEffect(&preview);
+    for (selected.effects.items) |effect| {
+        effect.takeEffect(&preview);
+    }
     return preview;
 }
 
@@ -105,7 +113,9 @@ pub fn drawPlayerBars(
     player_state: *const player.PlayerState,
     head_position: rl.Vector2,
 ) !void {
-    if (!rl.isWindowFocused()) return;
+    if (!rl.isWindowFocused()) {
+        return;
+    }
 
     const bar_size: rl.Vector2 = .init(150, 18);
     const bar_spacing: f32 = 10;
@@ -302,7 +312,9 @@ fn drawStyledBarPreview(progress: f32, rect: rl.Rectangle, alpha: f32, fill_colo
     drawStyledBar(progress, rect, alpha, fill_color);
     const current = std.math.clamp(progress, 0.0, 1.0);
     const target = std.math.clamp(preview, 0.0, 1.0);
-    if (current == target) return;
+    if (current == target) {
+        return;
+    }
 
     const border: f32 = @floatFromInt(rgui.getStyle(.slider, .border_width));
     const padding: f32 = @floatFromInt(rgui.getStyle(.slider, .slider_padding));
@@ -507,7 +519,9 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
 }
 
 pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerState) void {
-    if (!rl.isWindowFocused()) return;
+    if (!rl.isWindowFocused()) {
+        return;
+    }
     if (rl.isKeyPressed(.x) or rl.isMouseButtonPressed(.right)) {
         state.selected_story = null;
         state.story_scroll = 0;
@@ -829,13 +843,15 @@ fn drawWrappedStoryText(
                     x = 0;
                     y += line_height;
                 }
-                if (draw) rl.drawTextCodepoint(
-                    font,
-                    std.unicode.utf8Decode(bytes) catch unreachable,
-                    .init(origin.x + x, origin.y + y),
-                    font_size,
-                    state.script_font_color.*,
-                );
+                if (draw) {
+                    rl.drawTextCodepoint(
+                        font,
+                        std.unicode.utf8Decode(bytes) catch unreachable,
+                        .init(origin.x + x, origin.y + y),
+                        font_size,
+                        state.script_font_color.*,
+                    );
+                }
                 x += advance;
             }
         }
@@ -925,7 +941,9 @@ pub fn drawStandaloneLabels(state: *PanelState) !void {
 }
 
 pub fn drawHoverText(state: *const PanelState) !void {
-    if (!rl.isWindowFocused()) return;
+    if (!rl.isWindowFocused()) {
+        return;
+    }
 
     if (state.hover_text) |text| {
         const max_width = @max(1, @as(f32, @floatFromInt(state.halfScreenWidth())) - 40);

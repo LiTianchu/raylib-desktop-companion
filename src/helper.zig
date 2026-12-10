@@ -9,6 +9,10 @@ const GeneralError = error{
     InvalidCollection,
 };
 
+pub fn randf_range(rand: std.Random, min: f32, max: f32) f32 {
+    return min + rand.float(f32) * (max - min);
+}
+
 pub fn easeInOutSine(x: f32) f32 {
     return -(@cos(std.math.pi * x) - 1.0) / 2.0;
 }
@@ -18,7 +22,9 @@ pub fn easeInOutSmoothstep(x: f32) f32 {
 }
 
 pub fn progress(t: f32, start: f32, end: f32) f32 {
-    if (end <= start) return if (t >= start) 1.0 else 0.0;
+    if (end <= start) {
+        return if (t >= start) 1.0 else 0.0;
+    }
     return std.math.clamp((t - start) / (end - start), 0.0, 1.0);
 }
 

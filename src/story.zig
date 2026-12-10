@@ -85,11 +85,15 @@ pub fn loadStoryEventsFromFolder(
     var paths: std.ArrayList([:0]const u8) = .empty;
     defer asset.freeFileList(gpa, &paths);
     try asset.getFileListFromFolder(gpa, &paths, folder_path, ".json", true);
-    if (paths.items.len == 0) return error.NoStoryEventDefinitions;
+    if (paths.items.len == 0) {
+        return error.NoStoryEventDefinitions;
+    }
 
     const original_len = result.items.len;
     errdefer {
-        for (result.items[original_len..]) |*event| event.deinit();
+        for (result.items[original_len..]) |*event| {
+            event.deinit();
+        }
         result.shrinkRetainingCapacity(original_len);
     }
     for (paths.items) |path| {

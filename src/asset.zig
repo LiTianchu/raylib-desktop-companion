@@ -96,14 +96,18 @@ pub fn getFileListFromFolder(gpa: std.mem.Allocator, result: *std.ArrayList([:0]
     defer rl.unloadDirectoryFiles(texture_file_list);
     var tex_i: usize = 0;
     while (tex_i < texture_file_list.count) : (tex_i += 1) {
-        if (texture_file_list.paths[tex_i] == null) continue;
+        if (texture_file_list.paths[tex_i] == null) {
+            continue;
+        }
         // replace the windows forward slash
         std.mem.replaceScalar(u8, std.mem.span(texture_file_list.paths[tex_i]), '\\', '/');
     }
 
     const original_len = result.items.len;
     errdefer {
-        for (result.items[original_len..]) |path| gpa.free(path);
+        for (result.items[original_len..]) |path| {
+            gpa.free(path);
+        }
         result.shrinkRetainingCapacity(original_len);
     }
 

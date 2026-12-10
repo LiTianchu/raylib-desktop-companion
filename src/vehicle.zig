@@ -8,8 +8,6 @@ const anim = @import("animation.zig");
 pub const Vehicle = struct {
     const Self = @This();
     move_speed: f32,
-    next_move_time: f32,
-    prev_move_time: f32,
     position: rl.Vector2,
     fuel: *f32,
     fuel_reduce_speed: f32,
@@ -23,7 +21,6 @@ pub const Vehicle = struct {
 
     pub fn init(
         move_speed: f32,
-        next_move_time: f32,
         position: rl.Vector2,
         fuel: *f32, // connected to player_state
         fuel_reduce_speed: f32,
@@ -37,8 +34,6 @@ pub const Vehicle = struct {
     ) Self {
         return .{
             .move_speed = move_speed,
-            .next_move_time = next_move_time,
-            .prev_move_time = 0,
             .position = position,
             .fuel = fuel,
             .fuel_reduce_speed = fuel_reduce_speed,
@@ -64,11 +59,13 @@ pub const Vehicle = struct {
         return had_fuel and self.fuel.* == 0;
     }
 
-    pub fn computeNextMoveCooldown(self: *Self, min_cd: f32, max_cd: f32) void {
+    pub fn currentMoveSpeed(self: *const Self) f32 {
+        if (self.fuel.* <= 0) {
+            return 0;
+        }
         const x = std.math.clamp(self.fuel.* / self.max_speed_fuel_threshold, 0.0, 1.0);
-        const t = helper.easeInOutSine(x); // sine
-        const added = rl.math.lerp(min_cd, max_cd, t);
-        self.next_move_time = self.prev_move_time + added;
+        const cooldown = rl.math.lerp(0.16, 0.0165, helper.easeInOutSine(x));
+        return self.move_speed * std.math.clamp(0.0165 / cooldown, 0.0, 1.0);
     }
 
     pub fn updateAnimation(self: *Self, delta_time: f32) !void {

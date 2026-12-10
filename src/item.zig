@@ -256,7 +256,9 @@ pub fn loadCollectibleItemsFromFolder(
     var paths: std.ArrayList([:0]const u8) = .empty;
     defer asset.freeFileList(gpa, &paths);
     try asset.getFileListFromFolder(gpa, &paths, folder_path, ".json", true);
-    if (paths.items.len == 0) return error.NoItemDefinitions;
+    if (paths.items.len == 0) {
+        return error.NoItemDefinitions;
+    }
 
     const original_len = result.items.len;
     errdefer result.shrinkRetainingCapacity(original_len);
@@ -265,7 +267,9 @@ pub fn loadCollectibleItemsFromFolder(
         defer rl.unloadFileText(source);
         const item_data = try CollectibleItem.fromJson(gpa, source, texture_db);
         for (result.items) |existing| {
-            if (existing.item_id == item_data.item_id) return error.DuplicateCollectibleItemId;
+            if (existing.item_id == item_data.item_id) {
+                return error.DuplicateCollectibleItemId;
+            }
         }
         try result.append(gpa, item_data);
     }
@@ -280,7 +284,9 @@ pub fn loadInventoryItemsFromFolder(
     var paths: std.ArrayList([:0]const u8) = .empty;
     defer asset.freeFileList(gpa, &paths);
     try asset.getFileListFromFolder(gpa, &paths, folder_path, ".json", true);
-    if (paths.items.len == 0) return error.NoItemDefinitions;
+    if (paths.items.len == 0) {
+        return error.NoItemDefinitions;
+    }
 
     const original_len = result.items.len;
     errdefer result.shrinkRetainingCapacity(original_len);
@@ -289,7 +295,9 @@ pub fn loadInventoryItemsFromFolder(
         defer rl.unloadFileText(source);
         const item_data = try InventoryItem.fromJson(gpa, source, texture_db);
         for (result.items) |existing| {
-            if (existing.item_id == item_data.item_id) return error.DuplicateCollectibleItemId;
+            if (existing.item_id == item_data.item_id) {
+                return error.DuplicateCollectibleItemId;
+            }
         }
         try result.append(gpa, item_data);
     }

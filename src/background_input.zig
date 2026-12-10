@@ -74,8 +74,12 @@ const Pending = struct {
     scrolled: bool = false,
 
     fn keyEvent(self: *Pending, key: usize, is_down: bool) void {
-        if (key == 0 or key >= 0xFF) return;
-        if (is_down and !self.down[key]) self.pressed = true;
+        if (key == 0 or key >= 0xFF) {
+            return;
+        }
+        if (is_down and !self.down[key]) {
+            self.pressed = true;
+        }
         self.down[key] = is_down;
     }
 
@@ -94,8 +98,12 @@ const Pending = struct {
             WM_MBUTTONDOWN, WM_MBUTTONUP => self.keyEvent(0x04, message == WM_MBUTTONDOWN),
             WM_XBUTTONDOWN, WM_XBUTTONUP => {
                 const buttons = mouse_data >> 16;
-                if (buttons & 1 != 0) self.keyEvent(0x05, message == WM_XBUTTONDOWN);
-                if (buttons & 2 != 0) self.keyEvent(0x06, message == WM_XBUTTONDOWN);
+                if (buttons & 1 != 0) {
+                    self.keyEvent(0x05, message == WM_XBUTTONDOWN);
+                }
+                if (buttons & 2 != 0) {
+                    self.keyEvent(0x06, message == WM_XBUTTONDOWN);
+                }
             },
             WM_MOUSEWHEEL, WM_MOUSEHWHEEL => self.scrolled = true,
             else => {},
@@ -121,10 +129,14 @@ const State = struct {
 
         const held = is_down and now >= self.next_repeat_at;
         const pressed = input.pressed;
-        if (pressed or held) self.next_repeat_at = now + repeat_interval_sec;
+        if (pressed or held) {
+            self.next_repeat_at = now + repeat_interval_sec;
+        }
 
         const scroll = input.scrolled and now >= self.next_scroll_at;
-        if (scroll) self.next_scroll_at = now + repeat_interval_sec;
+        if (scroll) {
+            self.next_scroll_at = now + repeat_interval_sec;
+        }
         input.pressed = false;
         input.scrolled = false;
 
@@ -161,7 +173,9 @@ pub const Listener = struct {
     pub fn poll(self: *Listener, now: f64) Activity {
         var down: [key_count]bool = @splat(false);
         for (pending.down, 0..) |tracked, key| {
-            if (tracked) down[key] = GetAsyncKeyState(@intCast(key)) < 0;
+            if (tracked) {
+                down[key] = GetAsyncKeyState(@intCast(key)) < 0;
+            }
         }
         pending.releaseMissingKeys(&down);
         return self.state.update(&pending, now);
