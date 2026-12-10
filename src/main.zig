@@ -290,11 +290,20 @@ pub fn main(init: std.process.Init) anyerror!void {
     const max_speed_fuel_threshold: f32 = 0.25;
     const full_speed_move_cooldown: f32 = 0.0165; // 60fps
     const min_speed_move_cooldown: f32 = 0.16;
+    const wheel_separation: f32 = 46;
+    const wheel_lifting_y: f32 = 5;
+    const wheel_center_offset_x: f32 = -1;
     const vehicle_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
         "assets/vehicle/car.png",
         asset.Pivot.bottom_center,
         .point,
     );
+    const wheel_still_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
+        "assets/vehicle/wheel_sheet.png",
+        asset.Pivot.bottom_center,
+        .point,
+    );
+
     const vehicle_texture_res: *asset.TextureResource = try asset_db.texture_db.getTextureById(vehicle_texture_id);
     const vehicle_size: rl.Vector2 = .init(
         @floatFromInt(vehicle_texture_res.texture.width),
@@ -332,11 +341,19 @@ pub fn main(init: std.process.Init) anyerror!void {
     defer player_anim_image.deinit();
     try player_anim_image.addClip("idle", .init(0, 0, 5, 0, 6, true));
     try player_anim_image.startNewAnimation("idle");
-
     var player_char: player.Character = .init(player_anim_image, player_position, player_collider);
     // End initialize Player Character object ==============
 
     // Initialize Vehicle object =========================
+    // Still wheel
+    const wheel_spritesheet_config: asset.SpritesheetConfig = .init(2, 4);
+    const wheel_renderer: render.ImageRenderer = .init(wheel_still_texture_id, wheel_spritesheet_config);
+    var wheel_anim_image: anim.AnimatedImage = .init(gpa, wheel_renderer);
+    try wheel_anim_image.addClip("idle", .init(0, 0, 0, 0, 1, true));
+    try wheel_anim_image.addClip("moving_slow", .init(0, 1, 3, 1, 2, true));
+    try wheel_anim_image.addClip("moving_fast", .init(0, 1, 3, 1, 4, true));
+    try wheel_anim_image.startNewAnimation("idle");
+
     var vehicle: Vehicle = .init(
         move_speed,
         next_move_time,
@@ -345,7 +362,11 @@ pub fn main(init: std.process.Init) anyerror!void {
         fuel_reduce_speed,
         max_speed_fuel_threshold,
         render.ImageRenderer.init(vehicle_texture_id, null),
+        wheel_anim_image,
         &player_char,
+        wheel_separation,
+        wheel_lifting_y,
+        wheel_center_offset_x,
     );
     // End initialize vehicle object =======================
 
@@ -552,18 +573,21 @@ pub fn main(init: std.process.Init) anyerror!void {
         }
         // Animation update
         try player_char.updateAnimation(delta_time);
+        try vehicle.updateAnimation(delta_time);
 
         fuel_bar_alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_input_time);
         fuel_bar_fill_color = ui.computeFuelBarColor(vehicle.fuel.*);
 
         // Collect draw jobs and
         draw_jobs.clearRetainingCapacity();
-        // all the blocks, all the items, and the vehicle + character
-        try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 2);
+        // all the blocks, all the items, and the vehicle(3) + character(1)
+        try draw_jobs.ensureTotalCapacity(gpa, scene.scene_blocks.len + scene.spawned_entities.items.len + 4);
         try scene.collectDrawJobsAssumeCapacity(&draw_jobs, &asset_db.texture_db, block_z_order);
-        const vehicle_draw_job = try vehicle.drawJob(&asset_db.texture_db, vehicle_z_order);
+        const vehicle_draw_jobs: [3]render.DrawJob = try vehicle.drawJobs(&asset_db.texture_db, vehicle_z_order);
         const player_char_draw_job = try player_char.frameDrawJob(&asset_db.texture_db, player_char_z_order);
-        draw_jobs.appendAssumeCapacity(vehicle_draw_job);
+        draw_jobs.appendAssumeCapacity(vehicle_draw_jobs[0]);
+        draw_jobs.appendAssumeCapacity(vehicle_draw_jobs[1]);
+        draw_jobs.appendAssumeCapacity(vehicle_draw_jobs[2]);
         draw_jobs.appendAssumeCapacity(player_char_draw_job);
         render.sortDrawJobs(&draw_jobs);
         // End per-frame preparation for drawing ======================

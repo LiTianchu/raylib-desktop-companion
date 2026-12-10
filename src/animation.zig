@@ -206,9 +206,16 @@ pub const AnimationClipConfig = struct {
         const y = self.end_cell_y - self.start_cell_y + 1;
 
         if ((self.end_cell_x + 1) == cells_per_row) {
+            if (x * y == 0) {
+                @panic("Check ur animation clip setting bruh.");
+            }
+
             return x * y;
         } else {
-            return x * y - (cells_per_row - (self.end_cell_x + 1));
+            if (cells_per_row * y - (cells_per_row - (self.end_cell_x + 1)) == 0) {
+                @panic("Check ur animation clip setting bruh.");
+            }
+            return cells_per_row * y - (cells_per_row - (self.end_cell_x + 1));
         }
     }
 
