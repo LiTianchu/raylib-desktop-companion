@@ -406,20 +406,32 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
         const x = i % cells_x;
         const y = @divTrunc(i, cells_x);
         const texture_res: *asset.TextureResource = try state.texture_db.getTextureById(it.texture_id);
+
+        const w_f: f32 = @floatFromInt(texture_res.texture.width);
+        const h_f: f32 = @floatFromInt(texture_res.texture.height);
         const src_rect: rl.Rectangle = .init(
             0,
             0,
-            @floatFromInt(texture_res.texture.width),
-            @floatFromInt(texture_res.texture.height),
+            w_f,
+            h_f,
         );
+        const longer_side: f32 = @max(w_f, h_f);
+        const draw_area_side_len: f32 = cell_size - cell_padding * 2;
+        const ratio: f32 = draw_area_side_len / longer_side;
 
-        const dst_rect: rl.Rectangle = .init(
-            @as(f32, @floatFromInt(x)) * cell_size + shop_panel_offset.x + cell_padding,
-            @as(f32, @floatFromInt(y)) * cell_size + shop_panel_offset.y + cell_padding,
-            cell_size - cell_padding * 2,
-            cell_size - cell_padding * 2,
+        const new_size: rl.Vector2 = .init(ratio * w_f, ratio * h_f);
+        const cell_top_left: rl.Vector2 = .init(
+            @as(f32, @floatFromInt(x)) * cell_size + shop_panel_offset.x,
+            @as(f32, @floatFromInt(y)) * cell_size + shop_panel_offset.y,
         );
-        rl.drawTexturePro(texture_res.texture, src_rect, dst_rect, rl.Vector2.zero(), 0, .white);
+        const cell_center: rl.Vector2 = .init(cell_top_left.x + cell_size / 2, cell_top_left.y + cell_size / 2);
+        const dst_rect: rl.Rectangle = .init(
+            cell_center.x,
+            cell_center.y,
+            new_size.x,
+            new_size.y,
+        );
+        rl.drawTexturePro(texture_res.texture, src_rect, dst_rect, .init(new_size.x / 2, new_size.y / 2), 0, .white);
     }
 
     if (isItemHovered(selected_cell_index, state)) {
@@ -457,19 +469,21 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
         );
 
         const texts = [_][:0]const u8{ item_name_text, item_desc_text, item_cost_text, item_effect_desc_text };
-        const longest_text_width: f32 = computeLongestTextWidth(&texts, state.body_font_size.*);
+        const longest_text_width: f32 = computeLongestTextWidth(state.body_font.*, &texts, state.body_font_size.*, state.body_font_spacing.*);
+        const info_box_side_padding = 20;
 
+        const dynamic_box_width = longest_text_width + info_box_side_padding * 2;
         rl.drawRectangle(
             @trunc(info_box_rect.x),
             @trunc(info_box_rect.y),
-            @trunc(longest_text_width),
+            @trunc(dynamic_box_width),
             @trunc(info_box_rect.height),
             .black,
         );
-        const dynamic_info_box_rect: rl.Rectangle = .init(info_box_rect.x, info_box_rect.y, longest_text_width, info_box_rect.height);
+        const dynamic_info_box_rect: rl.Rectangle = .init(info_box_rect.x, info_box_rect.y, dynamic_box_width, info_box_rect.height);
         state.hoverRegion("shop", dynamic_info_box_rect);
 
-        const aligned_x = cell_size * cells_x + shop_panel_offset.x + 20;
+        const aligned_x = cell_size * cells_x + shop_panel_offset.x + info_box_side_padding;
         drawTextPivoted(
             state.body_font.*,
             item_name_text,
@@ -1038,10 +1052,10 @@ pub fn computePivotPosition(pivot: Direction, size: rl.Vector2) rl.Vector2 {
     };
 }
 
-pub fn computeLongestTextWidth(texts: []const [:0]const u8, font_size: f32) f32 {
+pub fn computeLongestTextWidth(font: rl.Font, texts: []const [:0]const u8, font_size: f32, spacing: f32) f32 {
     var width: f32 = 0;
     for (texts) |txt| {
-        const measure: f32 = @floatFromInt(rl.measureText(txt, @trunc(font_size)));
+        const measure: f32 = rl.measureTextEx(font, txt, font_size, spacing).x;
         if (measure > width and measure > 0) {
             width = measure;
         }
