@@ -346,9 +346,9 @@ pub fn main(init: std.process.Init) anyerror!void {
         render_texture_size.x / 2.0,
         render_texture_size.y - block_size.y + vehicle_y_offset,
     );
-    const fuel_reduce_speed: f32 = 0.03;
-    const fuel_per_input: f32 = 0.025;
-    const fuel_per_held_input: f32 = 0.01;
+    const fuel_reduce_speed: f32 = 0.02;
+    const fuel_per_input: f32 = 0.03;
+    const fuel_per_held_input: f32 = 0.0125;
     const max_speed_fuel_threshold: f32 = 0.25;
     const wheel_separation: f32 = 46;
     const wheel_lifting_y: f32 = 5;
@@ -662,7 +662,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             }
         }
 
-        fuel_bar_alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_input_time);
+        fuel_bar_alpha = if (rl.isWindowFocused()) 1.0 else @max(0, ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_input_time));
         fuel_bar_fill_color = ui.computeFuelBarColor(&panel_state, vehicle.fuel.*);
 
         // Collect draw jobs and
