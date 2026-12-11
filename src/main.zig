@@ -395,7 +395,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     // Player Object data
     const player_char_texture_id = try asset_db.texture_db.getOrLoadTextureByPath(
-        "assets/character/character_sheet_idle.png",
+        "assets/character/character_sheet.png",
         asset.Pivot.bottom_center,
         .point,
     );
@@ -416,7 +416,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .white,
         .{
             .rows = 1,
-            .cols = 6,
+            .cols = 1,
         },
     );
     // End Vehicle Object and Player Object data ====================
@@ -424,7 +424,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Initialize Player Character object
     var player_anim_image: anim.AnimatedImage = .init(gpa, player_char_renderer);
     defer player_anim_image.deinit();
-    try player_anim_image.addClip("idle", .init(0, 0, 5, 0, 6, true));
+    try player_anim_image.addClip("idle", .init(0, 0, 0, 0, 6, true));
     try player_anim_image.startNewAnimation("idle");
     var player_char: player.Character = .init(player_anim_image, player_position, player_collider);
     // End initialize Player Character object ==============
