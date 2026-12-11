@@ -101,7 +101,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Loading and enabling music tracks ============================
     rl.initAudioDevice();
     defer rl.closeAudioDevice();
-    const music_track: rl.Music = try rl.loadMusicStream("assets/music/Warm_Light,_with_You_2_Noru.mp3");
+    const music_track: rl.Music = try rl.loadMusicStream("assets/music/LofiLoop.ogg");
     defer rl.unloadMusicStream(music_track);
     rl.playMusicStream(music_track);
 
@@ -399,7 +399,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         asset.Pivot.bottom_center,
         .point,
     );
-    const player_ground_offset: f32 = 15;
+    const player_ground_offset: f32 = 17;
     const player_position: rl.Vector2 = .init(
         render_texture_size.x / 2,
         render_texture_size.y - block_size.y - player_ground_offset,
@@ -416,7 +416,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .white,
         .{
             .rows = 1,
-            .cols = 1,
+            .cols = 18,
         },
     );
     // End Vehicle Object and Player Object data ====================
@@ -424,7 +424,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Initialize Player Character object
     var player_anim_image: anim.AnimatedImage = .init(gpa, player_char_renderer);
     defer player_anim_image.deinit();
-    try player_anim_image.addClip("idle", .init(0, 0, 0, 0, 6, true));
+    try player_anim_image.addClip("idle", .init(0, 0, 17, 0, 6, true));
     try player_anim_image.startNewAnimation("idle");
     var player_char: player.Character = .init(player_anim_image, player_position, player_collider);
     // End initialize Player Character object ==============
