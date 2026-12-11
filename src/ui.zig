@@ -557,7 +557,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
     const screen_height: f32 = @floatFromInt(state.screen_height.*);
     const font_size = state.body_font_size.*;
     const spacing = state.body_font_spacing.*;
-    const button_width = @min(300, screen_width * 0.23);
+    const button_width = @min(500, screen_width * 0.23);
     const button_height = font_size * 2;
     const gap: f32 = 8;
     const list_x = screen_width - button_width;
@@ -619,6 +619,7 @@ pub fn drawStoryPanel(state: *PanelState, player_state: *const player.PlayerStat
         drawRectLinesSides(rect, 2, .ray_white, false, true, true, false);
 
         const name_width = rl.measureTextEx(state.body_font.*, event.name, font_size, spacing).x;
+        // auto rescale fontsize to fit
         const fit = @min(1, (button_width - 20) / @max(1, name_width));
         drawTextPivoted(
             state.body_font.*,

@@ -343,8 +343,9 @@ pub const Scene = struct {
             const cell_y = helper.randf_range(rand, 0, cell_size.y);
             const pos_in_blk = rl.Vector2.init(cell_size.x * strat_x + cell_x, cell_size.y * strat_y + cell_y);
             const pos_in_scene = pos_in_blk.add(position);
-            // Equal Y stays in the background; only objects below the vehicle are foreground.
-            const z_order = if (pos_in_scene.y > object_depth.vehicle_y)
+            const is_foreground = pos_in_scene.y > object_depth.vehicle_y;
+            const tint: rl.Color = if (is_foreground) .white else .init(169, 169, 169, 255);
+            const z_order = if (is_foreground)
                 object_depth.foreground_z_order
             else
                 object_depth.background_z_order;
@@ -363,7 +364,7 @@ pub const Scene = struct {
                 recycled_entity.position = pos_in_scene;
                 recycled_entity.z_order = z_order;
                 recycled_entity.size = texture_size;
-                recycled_entity.renderer = .init(texture_id, should_flip, .white, null);
+                recycled_entity.renderer = .init(texture_id, should_flip, tint, null);
                 recycled_entity.enabled = true;
                 recycled_entity.entity_type = EntityType.decoration;
                 recycled_entity.item_data = null;
@@ -376,7 +377,7 @@ pub const Scene = struct {
                     0,
                     z_order,
                     texture_size,
-                    .init(texture_id, should_flip, .white, null),
+                    .init(texture_id, should_flip, tint, null),
                     EntityType.decoration,
                     true,
                     null,
