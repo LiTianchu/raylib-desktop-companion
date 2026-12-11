@@ -101,13 +101,14 @@ pub const Scene = struct {
         }
 
         var x: f32 = 0;
-        while (x < self.scene_width + block_size.x) {
+        // 2 blocks of padding
+        while (x < self.scene_width + block_size.x * 2) {
             const rand_index = rand.intRangeAtMost(usize, 0, block_texture_ids.items.len - 1);
             const texture_id = block_texture_ids.items[rand_index];
             const new_block = SceneBlock.init(rl.Vector2.init(x, self.horizon_y), rl.Vector2.init(
                 block_size.x,
                 block_size.y,
-            ), render.ImageRenderer.init(texture_id, null));
+            ), render.ImageRenderer.init(texture_id, false, .white, null));
 
             try self.scene_blocks.pushBack(self.gpa, new_block);
 
@@ -277,7 +278,7 @@ pub const Scene = struct {
             recycled_entity.position = spawn_position;
             recycled_entity.z_order = object_depth.collectible_z_order;
             recycled_entity.size = texture_size;
-            recycled_entity.renderer = .init(texture_id, null);
+            recycled_entity.renderer = .init(texture_id, false, .white, null);
             recycled_entity.enabled = true;
             recycled_entity.entity_type = EntityType.collectible;
             recycled_entity.item_data = item_data;
@@ -290,7 +291,7 @@ pub const Scene = struct {
                 0,
                 object_depth.collectible_z_order,
                 texture_size,
-                .init(texture_id, null),
+                .init(texture_id, false, .white, null),
                 EntityType.collectible,
                 true,
                 item_data,
@@ -352,6 +353,8 @@ pub const Scene = struct {
                 @floatFromInt(texture_res.texture.width),
                 @floatFromInt(texture_res.texture.height),
             );
+
+            const should_flip: bool = helper.randf_range(rand, 0, 1) > 0.5;
             if (self.disabled_entities.len > 0) {
                 const disabled_entity_index: usize = self.disabled_entities.popBack() orelse unreachable;
                 var recycled_entity: *SpawnedEntity = &self.spawned_entities.items[disabled_entity_index];
@@ -359,7 +362,7 @@ pub const Scene = struct {
                 recycled_entity.position = pos_in_scene;
                 recycled_entity.z_order = z_order;
                 recycled_entity.size = texture_size;
-                recycled_entity.renderer = .init(texture_id, null);
+                recycled_entity.renderer = .init(texture_id, should_flip, .white, null);
                 recycled_entity.enabled = true;
                 recycled_entity.entity_type = EntityType.decoration;
                 recycled_entity.item_data = null;
@@ -372,7 +375,7 @@ pub const Scene = struct {
                     0,
                     z_order,
                     texture_size,
-                    .init(texture_id, null),
+                    .init(texture_id, should_flip, .white, null),
                     EntityType.decoration,
                     true,
                     null,
@@ -412,7 +415,7 @@ pub const Scene = struct {
             if (!e.enabled or
                 helper.checkRectOverlap(
                     .init(-e.size.x / 2.0, 0),
-                    .init(self.scene_width + e.size.x + sample_block.size.x, self.scene_height), // have some padding in x dir
+                    .init(self.scene_width + e.size.x + sample_block.size.x * 2, self.scene_height), // have some padding in x dir
                     e.position,
                     e.size,
                 ))
@@ -497,6 +500,7 @@ pub const ParallaxLayer = struct {
     texture_ids: *const std.ArrayList(res.TextureId),
     weight_cumsum: *const std.ArrayList(f32),
     z_order: isize,
+    atmosphere_tint: rl.Color,
     scroll: motion.PixelScroll = .{},
 
     pub fn init(
@@ -506,6 +510,7 @@ pub const ParallaxLayer = struct {
         max_spawn_distance: f32,
         texture_ids: *const std.ArrayList(res.TextureId),
         weight_cumsum: *const std.ArrayList(f32),
+        atmosphere_tint: rl.Color,
         z_order: isize,
     ) Self {
         return .{
@@ -515,6 +520,7 @@ pub const ParallaxLayer = struct {
             .max_spawn_distance = max_spawn_distance,
             .texture_ids = texture_ids,
             .weight_cumsum = weight_cumsum,
+            .atmosphere_tint = atmosphere_tint,
             .z_order = z_order,
         };
     }
@@ -618,6 +624,7 @@ pub const ParallaxLayer = struct {
         const texture_id = self.texture_ids.items[rand_index];
         try self.place(
             gpa,
+            rand,
             spawned_entities,
             disabled_entities,
             texture_db,
@@ -630,6 +637,7 @@ pub const ParallaxLayer = struct {
     fn place(
         self: *Self,
         gpa: std.mem.Allocator,
+        rand: std.Random,
         spawned_entities: *std.ArrayList(SpawnedEntity),
         disabled_entities: *std.Deque(usize),
         texture_db: *const asset.TextureDatabase,
@@ -643,6 +651,7 @@ pub const ParallaxLayer = struct {
             @floatFromInt(texture_res.texture.height),
         );
 
+        const should_flip: bool = helper.randf_range(rand, 0, 1) > 0.5;
         if (disabled_entities.len > 0) {
             const disabled_entity_index: usize = disabled_entities.popBack() orelse unreachable;
             var recycled_entity: *SpawnedEntity = &spawned_entities.items[disabled_entity_index];
@@ -650,7 +659,7 @@ pub const ParallaxLayer = struct {
             recycled_entity.position = spawn_position;
             recycled_entity.z_order = self.z_order;
             recycled_entity.size = texture_size;
-            recycled_entity.renderer = .init(texture_id, null);
+            recycled_entity.renderer = .init(texture_id, should_flip, self.atmosphere_tint, null);
             recycled_entity.enabled = true;
             recycled_entity.entity_type = EntityType.decoration;
             recycled_entity.item_data = null;
@@ -663,7 +672,7 @@ pub const ParallaxLayer = struct {
                 self.parallax_ratio,
                 self.z_order,
                 texture_size,
-                .init(texture_id, null),
+                .init(texture_id, should_flip, self.atmosphere_tint, null),
                 EntityType.decoration,
                 true,
                 null,

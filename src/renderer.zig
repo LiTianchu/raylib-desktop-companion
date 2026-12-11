@@ -8,14 +8,20 @@ pub const ImageRenderer = struct {
     const Self = @This();
     texture_id: res.TextureId,
     spritesheet_config: ?asset.SpritesheetConfig,
+    flip_h: bool,
+    tint: rl.Color,
 
     pub fn init(
         texture_id: res.TextureId,
+        flip_h: bool,
+        tint: rl.Color,
         spritesheet_config: ?asset.SpritesheetConfig,
     ) Self {
         return .{
             .texture_id = texture_id,
+            .flip_h = flip_h,
             .spritesheet_config = spritesheet_config,
+            .tint = tint,
         };
     }
 
@@ -30,7 +36,9 @@ pub const ImageRenderer = struct {
             .texture_id = self.texture_id,
             .texture_res = texture_res,
             .draw_position = position,
+            .flip_h = self.flip_h,
             .z_order = z_order,
+            .tint = self.tint,
             .rect = null,
         };
     }
@@ -50,39 +58,40 @@ pub const ImageRenderer = struct {
 
 pub fn draw(draw_job: *const DrawJob) void {
     const texture_res = draw_job.texture_res;
+    const w_f: f32 = @floatFromInt(texture_res.texture.width);
+    const h_f: f32 = @floatFromInt(texture_res.texture.height);
+    var draw_src: rl.Rectangle = .init(0, 0, w_f, h_f);
+    var draw_dest: rl.Rectangle =
+        .{
+            .x = draw_job.draw_position.x,
+            .y = draw_job.draw_position.y,
+            .width = w_f,
+            .height = h_f,
+        };
+
+    var origin: rl.Vector2 = .zero();
+
+    if (draw_job.rect != null) {
+        draw_src = draw_job.rect.?;
+        draw_dest.width = draw_job.rect.?.width;
+        draw_dest.height = draw_job.rect.?.height;
+    }
+
     switch (texture_res.pivot) {
-        asset.Pivot.top_left => {
-            if (draw_job.rect == null) {
-                rl.drawTextureV(texture_res.texture, helper.roundVector2(draw_job.draw_position), .white);
-            } else {}
-        },
+        asset.Pivot.top_left => {},
         asset.Pivot.bottom_center => {
-            if (draw_job.rect == null) {
-                const h_w: f32 = @floatFromInt(@divTrunc(texture_res.texture.width, 2));
-                const t_h: f32 = @floatFromInt(texture_res.texture.height);
-                const pos = rl.Vector2.init(@round(draw_job.draw_position.x - h_w), @round(draw_job.draw_position.y - t_h));
-                rl.drawTextureV(texture_res.texture, pos, .white);
-            } else {
-                // std.debug.print("draw job rect: {any}\n", .{draw_job.rect.?});
-                const draw_dest: rl.Rectangle =
-                    .{
-                        .x = draw_job.draw_position.x,
-                        .y = draw_job.draw_position.y,
-                        .width = draw_job.rect.?.width,
-                        .height = draw_job.rect.?.height,
-                    };
-                // std.debug.print("draw dest rect: {any}\n", .{draw_dest});
-                rl.drawTexturePro(
-                    texture_res.texture,
-                    draw_job.rect.?,
-                    draw_dest,
-                    .{ .x = draw_job.rect.?.width / 2.0, .y = draw_job.rect.?.height },
-                    0,
-                    .white,
-                );
-            }
+            origin.x = draw_src.width / 2;
+            origin.y = draw_src.height;
         },
     }
+    rl.drawTexturePro(
+        texture_res.texture,
+        draw_src,
+        draw_dest,
+        origin,
+        0,
+        .white,
+    );
 }
 
 fn drawJobComparator(_: void, x: DrawJob, y: DrawJob) bool {
@@ -104,21 +113,27 @@ pub const DrawJob = struct {
     texture_id: res.TextureId,
     texture_res: *const asset.TextureResource,
     draw_position: rl.Vector2,
+    flip_h: bool,
     z_order: isize,
+    tint: rl.Color,
     rect: ?rl.Rectangle,
 
     pub fn init(
         texture_id: res.TextureId,
         texture_res: *const asset.TextureResource,
         draw_position: rl.Vector2,
+        flip_h: bool,
         z_order: isize,
+        tint: rl.Color,
         rect: ?rl.Rectangle,
     ) Self {
         return .{
             .texture_id = texture_id,
             .texture_res = texture_res,
             .draw_position = draw_position,
+            .flip_h = flip_h,
             .z_order = z_order,
+            .tint = tint,
             .rect = rect,
         };
     }

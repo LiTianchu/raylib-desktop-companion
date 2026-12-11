@@ -188,18 +188,32 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Build Random Weights Cumsum Array =========================
     var object_weight: std.StringHashMap(f32) = .init(gpa);
     defer object_weight.deinit();
-    try object_weight.put("assets/objects/Bench_2_down_Overgrown_Green.png", 0.7);
-    try object_weight.put("assets/objects/Bush_1_Green.png", 3);
-    try object_weight.put("assets/objects/Bush_2_Green.png", 3);
-    try object_weight.put("assets/objects/Grass_1_Green.png", 10);
-    try object_weight.put("assets/objects/Stop-sign_Down_2_Overgrown_Bleak-Yellow.png", 0.8);
-    try object_weight.put("assets/objects/Street-Light_1_Side.png", 1);
-    try object_weight.put("assets/objects/Street-Light_4_Side_Overgrown_Green.png", 1);
-    try object_weight.put("assets/objects/Traffic-cone.png", 1);
-    try object_weight.put("assets/objects/Tree_3_Normal_Green.png", 4);
-    try object_weight.put("assets/objects/Tree_5_Big_Green.png", 2);
-    try object_weight.put("assets/objects/Tree_9_Small-oak_Green.png", 3);
-    try object_weight.put("assets/objects/Vending-machine_Blue_Overgrown_Green.png", 0.5);
+    try object_weight.put("assets/objects/bench_a.png", 1);
+    try object_weight.put("assets/objects/bench_destroyed_a.png", 1);
+    try object_weight.put("assets/objects/bush_a.png", 3);
+    try object_weight.put("assets/objects/bush_b.png", 3);
+    try object_weight.put("assets/objects/flower_light_yellow_a.png", 5);
+    try object_weight.put("assets/objects/flower_purple_a.png", 5);
+    try object_weight.put("assets/objects/grass_a.png", 10);
+    try object_weight.put("assets/objects/grass_b.png", 10);
+    try object_weight.put("assets/objects/grass_c.png", 10);
+    try object_weight.put("assets/objects/lamp_a.png", 1.5);
+    try object_weight.put("assets/objects/log_a.png", 2);
+    try object_weight.put("assets/objects/rock_a.png", 3.5);
+    try object_weight.put("assets/objects/rock_small_a.png", 8);
+    try object_weight.put("assets/objects/ruin_big_a.png", 1);
+    try object_weight.put("assets/objects/ruin_big_b.png", 1);
+    try object_weight.put("assets/objects/ruin_a.png", 6);
+    try object_weight.put("assets/objects/ruin_b.png", 6);
+    try object_weight.put("assets/objects/ruin_c.png", 6);
+    try object_weight.put("assets/objects/ruin_small_a.png", 6);
+    try object_weight.put("assets/objects/sign_a.png", 3);
+    try object_weight.put("assets/objects/tree_a.png", 15);
+    try object_weight.put("assets/objects/tree_b.png", 15);
+    try object_weight.put("assets/objects/tree_c.png", 15);
+    try object_weight.put("assets/objects/utility_pole_a.png", 1);
+    try object_weight.put("assets/objects/utility_pole_tilted_a.png", 1);
+    try object_weight.put("assets/objects/vending_machine_a.png", 1);
 
     var object_weight_cumsum: std.ArrayList(f32) = .empty;
     defer object_weight_cumsum.deinit(gpa);
@@ -319,6 +333,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             layer1_max_spawn_dist,
             &parallax_texture_ids,
             &parallax_weight_cumsum,
+            .init(227, 242, 237, 255),
             layer1_z_order,
         ),
     );
@@ -329,6 +344,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         layer2_max_spawn_dist,
         &parallax_texture_ids,
         &parallax_weight_cumsum,
+        .init(208, 232, 225, 255),
         layer2_z_order,
     ));
 
@@ -339,6 +355,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         layer3_max_spawn_dist,
         &parallax_texture_ids,
         &parallax_weight_cumsum,
+        .init(184, 224, 212, 255),
         layer3_z_order,
     ));
 
@@ -395,6 +412,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     const player_char_renderer: render.ImageRenderer = .init(
         player_char_texture_id,
+        false,
+        .white,
         .{
             .rows = 1,
             .cols = 6,
@@ -413,7 +432,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Initialize Vehicle object =========================
     // Still wheel
     const wheel_spritesheet_config: asset.SpritesheetConfig = .init(3, 3);
-    const wheel_renderer: render.ImageRenderer = .init(wheel_still_texture_id, wheel_spritesheet_config);
+    const wheel_renderer: render.ImageRenderer = .init(wheel_still_texture_id, false, .white, wheel_spritesheet_config);
     var wheel_anim_image: anim.AnimatedImage = .init(gpa, wheel_renderer);
     defer wheel_anim_image.deinit();
     try wheel_anim_image.addClip("idle", .init(0, 0, 0, 0, 1, true));
@@ -427,7 +446,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         &player_state.fuel,
         fuel_reduce_speed,
         max_speed_fuel_threshold,
-        render.ImageRenderer.init(vehicle_texture_id, null),
+        .init(vehicle_texture_id, false, .white, null),
         wheel_anim_image,
         &player_char,
         wheel_separation,

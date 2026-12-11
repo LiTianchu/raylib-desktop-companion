@@ -419,7 +419,7 @@ pub fn drawShopInventory(state: *PanelState, player_state: *player.PlayerState) 
         const draw_area_side_len: f32 = cell_size - cell_padding * 2;
         const ratio: f32 = draw_area_side_len / longer_side;
 
-        const new_size: rl.Vector2 = .init(ratio * w_f, ratio * h_f);
+        const new_size: rl.Vector2 = .init(@round(ratio * w_f), @round(ratio * h_f));
         const cell_top_left: rl.Vector2 = .init(
             @as(f32, @floatFromInt(x)) * cell_size + shop_panel_offset.x,
             @as(f32, @floatFromInt(y)) * cell_size + shop_panel_offset.y,
