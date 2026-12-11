@@ -9,6 +9,7 @@ extern "user32" fn CallNextHookEx(hook: ?Hook, code: c_int, message: usize, data
 extern "user32" fn UnhookWindowsHookEx(hook: Hook) callconv(.winapi) c_int;
 extern "user32" fn GetCursorPos(pos: *Win32Point) callconv(.winapi) i32;
 extern "kernel32" fn GetModuleHandleW(name: ?[*:0]const u16) callconv(.winapi) ?*anyopaque;
+
 const KeyboardHookData = extern struct {
     key: u32,
     scan_code: u32,
@@ -16,6 +17,7 @@ const KeyboardHookData = extern struct {
     time: u32,
     extra_info: usize,
 };
+
 const MouseHookData = extern struct {
     x: i32,
     y: i32,
@@ -24,6 +26,7 @@ const MouseHookData = extern struct {
     time: u32,
     extra_info: usize,
 };
+
 const Win32Point = extern struct {
     x: i32,
     y: i32,
@@ -56,6 +59,7 @@ fn keyboardHook(code: c_int, message: usize, data: isize) callconv(.winapi) isiz
         const event: *const KeyboardHookData = @ptrFromInt(@as(usize, @bitCast(data)));
         pending.keyboardEvent(message, event.key);
     }
+
     return CallNextHookEx(null, code, message, data);
 }
 
@@ -64,6 +68,7 @@ fn mouseHook(code: c_int, message: usize, data: isize) callconv(.winapi) isize {
         const event: *const MouseHookData = @ptrFromInt(@as(usize, @bitCast(data)));
         pending.mouseEvent(message, event.mouse_data);
     }
+
     return CallNextHookEx(null, code, message, data);
 }
 
@@ -82,9 +87,11 @@ const Pending = struct {
         if (key == 0 or key >= 0xFF) {
             return;
         }
+
         if (is_down and !self.down[key]) {
             self.pressed = true;
         }
+
         self.down[key] = is_down;
     }
 
@@ -161,28 +168,35 @@ pub const Listener = struct {
     pub fn init() error{ MouseHookInstallationFailed, KeyboardHookInstallationFailed }!Listener {
         pending = .{};
         const module = GetModuleHandleW(null);
+
         const mouse_hook = SetWindowsHookExW(WH_MOUSE_LL, mouseHook, module, 0) orelse
             return error.MouseHookInstallationFailed;
         errdefer _ = UnhookWindowsHookEx(mouse_hook);
+
         const keyboard_hook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardHook, module, 0) orelse
             return error.KeyboardHookInstallationFailed;
+
         return .{ .mouse_hook = mouse_hook, .keyboard_hook = keyboard_hook };
     }
 
     pub fn deinit(self: *Listener) void {
         _ = UnhookWindowsHookEx(self.keyboard_hook);
         _ = UnhookWindowsHookEx(self.mouse_hook);
+
         pending = .{};
     }
 
     pub fn poll(self: *Listener, now: f64) Activity {
         var down: [key_count]bool = @splat(false);
+
         for (pending.down, 0..) |tracked, key| {
             if (tracked) {
                 down[key] = GetAsyncKeyState(@intCast(key)) < 0;
             }
         }
+
         pending.releaseMissingKeys(&down);
+
         return self.state.update(&pending, now);
     }
 };
