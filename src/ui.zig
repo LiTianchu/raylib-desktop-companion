@@ -743,6 +743,7 @@ fn drawEventPagePanel(state: *PanelState, event: *const story.StoryEvent, wheel:
     }
 
     const illustration_res: *asset.TextureResource = state.texture_db.getTextureById(event.texture_id) catch unreachable;
+    const illus_width: f32 = @floatFromInt(illustration_res.texture.width);
     const illus_height: f32 = @floatFromInt(illustration_res.texture.height);
     const story_content_height = text_height + padding + illus_height;
 
@@ -769,8 +770,8 @@ fn drawEventPagePanel(state: *PanelState, event: *const story.StoryEvent, wheel:
     rl.drawLineDashed(.init(body.x, text_y), .init(body.x + body.width, text_y), 6, 3, state.script_font_color.*);
     // draw image
 
-    const illus_src: rl.Rectangle = .init(0, 0, text_width, illus_height);
-    const illus_dst: rl.Rectangle = .init(body.x, text_y + padding / 2, text_width, illus_height);
+    const illus_src: rl.Rectangle = .init(0, 0, @min(illus_width, text_width), illus_height);
+    const illus_dst: rl.Rectangle = .init(body.x, text_y + padding / 2, @min(illus_width, text_width), illus_height);
     rl.drawTexturePro(
         illustration_res.texture,
         illus_src,
@@ -815,7 +816,7 @@ fn drawNextStoryUnlockProgressBar(
     const text_left_padding: f32 = 20;
     drawTextPivoted(
         panel_state.body_font.*,
-        next_story_progress.story_event.name,
+        "??????",
         Direction.left,
         .init(rect.x + text_left_padding, rect.y + rect.height / 2),
         0,
