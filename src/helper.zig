@@ -48,6 +48,10 @@ pub fn computeCellSize(full_grid_size: rl.Vector2, cell_count_x: usize, cell_cou
     );
 }
 
+pub fn computeMirroredRectH(rect: rl.Rectangle) rl.Rectangle {
+    return .init(rect.x, rect.y, -rect.width, rect.height);
+}
+
 pub fn sampleWeightedCumsum(
     rand_val: f32,
     weight_cumsum: *const std.ArrayList(f32),

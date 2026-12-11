@@ -84,13 +84,19 @@ pub fn draw(draw_job: *const DrawJob) void {
             origin.y = draw_src.height;
         },
     }
+
+    if (draw_job.flip_h) {
+        draw_src = helper.computeMirroredRectH(draw_src);
+        origin.x = draw_dest.width - origin.x;
+    }
+
     rl.drawTexturePro(
         texture_res.texture,
         draw_src,
         draw_dest,
         origin,
         0,
-        .white,
+        draw_job.tint,
     );
 }
 
