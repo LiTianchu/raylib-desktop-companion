@@ -105,6 +105,7 @@ pub const Scene = struct {
         while (x < self.scene_width + block_size.x * 2) {
             const rand_index = rand.intRangeAtMost(usize, 0, block_texture_ids.items.len - 1);
             const texture_id = block_texture_ids.items[rand_index];
+
             const new_block = SceneBlock.init(rl.Vector2.init(x, self.horizon_y), rl.Vector2.init(
                 block_size.x,
                 block_size.y,

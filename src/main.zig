@@ -319,11 +319,11 @@ pub fn main(init: std.process.Init) anyerror!void {
     const layer1_min_spawn_dist = 80;
     const layer1_max_spawn_dist = 120;
     const layer1_z_order = -2000;
-    const layer2_min_spawn_dist = 60;
-    const layer2_max_spawn_dist = 90;
+    const layer2_min_spawn_dist = 50;
+    const layer2_max_spawn_dist = 85;
     const layer2_z_order = -2001;
-    const layer3_min_spawn_dist = 30;
-    const layer3_max_spawn_dist = 60;
+    const layer3_min_spawn_dist = 20;
+    const layer3_max_spawn_dist = 35;
     const layer3_z_order = -2002;
     try scene.addParallaxLayer(
         .init(
@@ -333,7 +333,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             layer1_max_spawn_dist,
             &parallax_texture_ids,
             &parallax_weight_cumsum,
-            .init(227, 242, 237, 255),
+            .init(173, 219, 205, 255),
             layer1_z_order,
         ),
     );
@@ -355,7 +355,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         layer3_max_spawn_dist,
         &parallax_texture_ids,
         &parallax_weight_cumsum,
-        .init(184, 224, 212, 255),
+        .init(237, 247, 244, 255),
         layer3_z_order,
     ));
 
