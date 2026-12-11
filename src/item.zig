@@ -60,6 +60,20 @@ pub const NutritionRecover = struct {
     }
 };
 
+pub const HappinessDamage = struct {
+    const Self = @This();
+    damage_amount: f32,
+
+    pub fn init(damage_amount: f32) Self {
+        return .{ .damage_amount = damage_amount };
+    }
+
+    pub fn takeEffect(self: *const Self, player_state: *player.PlayerState) void {
+        player_state.happiness -= self.damage_amount;
+        player_state.happiness = std.math.clamp(player_state.happiness, 0.0, 1.0);
+    }
+};
+
 pub const HappinessRecover = struct {
     const Self = @This();
     recover_amount: f32,
@@ -91,6 +105,7 @@ pub const ItemEffect = union(enum) {
     const Self = @This();
     currency_increase: CurrencyIncrease,
     happiness_recover: HappinessRecover,
+    happiness_damage: HappinessDamage,
     nutrition_recover: NutritionRecover,
     hydration_recover: HydrationRecover,
     hydration_damage: HydrationDamage,
@@ -164,7 +179,7 @@ pub const InventoryItem = struct {
         for (definition.effects) |eff| {
             switch (eff) {
                 .currency_increase => {},
-                .hydration_damage => |effect| {
+                inline .hydration_damage, .happiness_damage => |effect| {
                     if (!std.math.isFinite(effect.damage_amount) or effect.damage_amount < 0) {
                         return error.InvalidDamageAmount;
                     }
@@ -231,7 +246,7 @@ pub const CollectibleItem = struct {
         }
         switch (definition.effect) {
             .currency_increase => {},
-            .hydration_damage => |effect| {
+            inline .hydration_damage, .happiness_damage => |effect| {
                 if (!std.math.isFinite(effect.damage_amount) or effect.damage_amount < 0) {
                     return error.InvalidDamageAmount;
                 }

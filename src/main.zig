@@ -249,6 +249,12 @@ pub fn main(init: std.process.Init) anyerror!void {
     var inventory_items: std.ArrayList(item.InventoryItem) = .empty;
     defer inventory_items.deinit(gpa);
     try item.loadInventoryItemsFromFolder(gpa, &inventory_items, &asset_db.texture_db, "assets/inventory/data");
+    std.mem.sort(item.InventoryItem, inventory_items.items, {}, struct {
+        fn lessThan(_: void, a: item.InventoryItem, b: item.InventoryItem) bool {
+            return a.item_id < b.item_id;
+        }
+    }.lessThan);
+
     // deinit the allocated item effects
     defer {
         for (inventory_items.items) |*it| {
