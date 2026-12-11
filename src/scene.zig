@@ -164,7 +164,7 @@ pub const Scene = struct {
         }
         // std.debug.print("Remaining dist: {}\n", .{self.collectible_spawn_distance});
         if (self.collectible_spawn_distance <= 0) {
-            self.collectible_spawn_distance = helper.randf_range(rand, self.min_collectible_spawn_distance, self.max_collectible_spawn_distance);
+            self.collectible_spawn_distance = helper.randRangef(rand, self.min_collectible_spawn_distance, self.max_collectible_spawn_distance);
             // std.debug.print("Next spawn: {}\n", .{self.collectible_spawn_distance});
             try self.spawnCollectible(
                 rand,
@@ -256,7 +256,7 @@ pub const Scene = struct {
         weight_cumsum: *const std.ArrayList(f32),
         object_depth: ObjectDepth,
     ) !void {
-        const rand_val: f32 = helper.randf_range(rand, 0, weight_cumsum.last() orelse 0);
+        const rand_val: f32 = helper.randRangef(rand, 0, weight_cumsum.last() orelse 0);
         const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, weight_cumsum);
         const item_data = collectible_items.items[rand_index];
         const texture_id = item_data.texture_id;
@@ -333,14 +333,14 @@ pub const Scene = struct {
         const cell_size = helper.computeCellSize(size, self.stratified_cells_x, self.stratified_cells_y);
 
         for (0..spawn_count) |_| {
-            const rand_val: f32 = helper.randf_range(rand, 0, weight_cumsum.last() orelse 0);
+            const rand_val: f32 = helper.randRangef(rand, 0, weight_cumsum.last() orelse 0);
             const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, weight_cumsum);
             const texture_id: usize = object_texture_ids.items[rand_index];
 
             const strat_x: f32 = @floatFromInt(rand.intRangeAtMost(usize, 0, self.stratified_cells_x - 1));
             const strat_y: f32 = @floatFromInt(rand.intRangeAtMost(usize, 0, self.stratified_cells_y - 1));
-            const cell_x = helper.randf_range(rand, 0, cell_size.x);
-            const cell_y = helper.randf_range(rand, 0, cell_size.y);
+            const cell_x = helper.randRangef(rand, 0, cell_size.x);
+            const cell_y = helper.randRangef(rand, 0, cell_size.y);
             const pos_in_blk = rl.Vector2.init(cell_size.x * strat_x + cell_x, cell_size.y * strat_y + cell_y);
             const pos_in_scene = pos_in_blk.add(position);
             const is_foreground = pos_in_scene.y > object_depth.vehicle_y;
@@ -356,7 +356,7 @@ pub const Scene = struct {
                 @floatFromInt(texture_res.texture.height),
             );
 
-            const should_flip: bool = helper.randf_range(rand, 0, 1) > 0.5;
+            const should_flip: bool = helper.randRangef(rand, 0, 1) > 0.5;
             if (self.disabled_entities.len > 0) {
                 const disabled_entity_index: usize = self.disabled_entities.popBack() orelse unreachable;
                 var recycled_entity: *SpawnedEntity = &self.spawned_entities.items[disabled_entity_index];
@@ -544,10 +544,10 @@ pub const ParallaxLayer = struct {
             total_width += blk.size.x;
         }
 
-        var curr_x: f32 = helper.randf_range(rand, self.min_spawn_distance, self.max_spawn_distance);
+        var curr_x: f32 = helper.randRangef(rand, self.min_spawn_distance, self.max_spawn_distance);
         while (curr_x < total_width) {
             const spawn_position: rl.Vector2 = .init(curr_x, horizon_y);
-            curr_x += helper.randf_range(rand, self.min_spawn_distance, self.max_spawn_distance);
+            curr_x += helper.randRangef(rand, self.min_spawn_distance, self.max_spawn_distance);
             try self.spawnAt(
                 gpa,
                 rand,
@@ -581,7 +581,7 @@ pub const ParallaxLayer = struct {
         }
         self.spawn_distance -= distance;
         if (self.spawn_distance <= 0) {
-            self.spawn_distance = helper.randf_range(rand, self.min_spawn_distance, self.max_spawn_distance);
+            self.spawn_distance = helper.randRangef(rand, self.min_spawn_distance, self.max_spawn_distance);
             try self.spawn(gpa, rand, spawned_entities, disabled_entities, texture_db, curr_entity_id, scene_blocks, horizon_y);
         }
     }
@@ -621,7 +621,7 @@ pub const ParallaxLayer = struct {
         texture_db: *const asset.TextureDatabase,
         curr_entity_id: *usize,
     ) !void {
-        const rand_val: f32 = helper.randf_range(rand, 0, self.weight_cumsum.last() orelse 0);
+        const rand_val: f32 = helper.randRangef(rand, 0, self.weight_cumsum.last() orelse 0);
         const rand_index: usize = try helper.sampleWeightedCumsum(rand_val, self.weight_cumsum);
         const texture_id = self.texture_ids.items[rand_index];
         try self.place(
@@ -653,7 +653,7 @@ pub const ParallaxLayer = struct {
             @floatFromInt(texture_res.texture.height),
         );
 
-        const should_flip: bool = helper.randf_range(rand, 0, 1) > 0.5;
+        const should_flip: bool = helper.randRangef(rand, 0, 1) > 0.5;
         if (disabled_entities.len > 0) {
             const disabled_entity_index: usize = disabled_entities.popBack() orelse unreachable;
             var recycled_entity: *SpawnedEntity = &spawned_entities.items[disabled_entity_index];

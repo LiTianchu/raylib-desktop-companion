@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) void {
     // If neither case applies to you, feel free to delete the declaration you
     // don't need and to put everything under a single module.
     const exe = b.addExecutable(.{
-        .name = "desktop_companion",
+        .name = "Tiny Wasteland Chronicler",
         .root_module = b.createModule(.{
             // b.createModule defines a new module just like b.addModule but,
             // unlike b.addModule, it does not expose the module to consumers of
@@ -52,6 +52,11 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         }),
     });
+
+    // Launch as a GUI app on Windows without opening a console window
+    if (target.result.os.tag == .windows and optimize != .debug) {
+        exe.subsystem = .windows;
+    }
 
     const raylib_dep = b.dependency("raylib_zig", .{
         .target = target,

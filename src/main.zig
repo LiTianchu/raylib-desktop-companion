@@ -256,7 +256,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     const min_collectible_spawn_distance = 200;
     const max_collectible_spawn_distance = 400;
-    const initial_collectible_spawn_distance = helper.randf_range(rand, min_collectible_spawn_distance, max_collectible_spawn_distance);
+    const initial_collectible_spawn_distance = helper.randRangef(rand, min_collectible_spawn_distance, max_collectible_spawn_distance);
     // End initialize collectibles
 
     // Initialize inventory ==================
@@ -328,7 +328,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     try scene.addParallaxLayer(
         .init(
             0.25,
-            helper.randf_range(rand, layer1_min_spawn_dist, layer1_max_spawn_dist),
+            helper.randRangef(rand, layer1_min_spawn_dist, layer1_max_spawn_dist),
             layer1_min_spawn_dist,
             layer1_max_spawn_dist,
             &parallax_texture_ids,
@@ -339,7 +339,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     );
     try scene.addParallaxLayer(.init(
         0.5,
-        helper.randf_range(rand, layer2_min_spawn_dist, layer2_max_spawn_dist),
+        helper.randRangef(rand, layer2_min_spawn_dist, layer2_max_spawn_dist),
         layer2_min_spawn_dist,
         layer2_max_spawn_dist,
         &parallax_texture_ids,
@@ -350,7 +350,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     try scene.addParallaxLayer(.init(
         0.75,
-        helper.randf_range(rand, layer3_min_spawn_dist, layer3_max_spawn_dist),
+        helper.randRangef(rand, layer3_min_spawn_dist, layer3_max_spawn_dist),
         layer3_min_spawn_dist,
         layer3_max_spawn_dist,
         &parallax_texture_ids,

@@ -9,7 +9,7 @@ const GeneralError = error{
     InvalidCollection,
 };
 
-pub fn randf_range(rand: std.Random, min: f32, max: f32) f32 {
+pub fn randRangef(rand: std.Random, min: f32, max: f32) f32 {
     return min + rand.float(f32) * (max - min);
 }
 
