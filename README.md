@@ -19,3 +19,20 @@ Player's happiness, nutrition and hydration will produce a "Productivity" value,
 The productivity will affect the speed of story_progress increasing.
 
 The game restores player stats, currency, story progress, and elapsed play time automatically on launch. It saves every 30 seconds and on exit to `%LOCALAPPDATA%\Tiny Wasteland Chronicler\saves\autosave.json`, keeping the previous valid save as a recovery backup. Progress advances while the game is running.
+
+### Tools
+
+- Programming Language: Zig 0.17
+- Rendering Library: Raylib 6.2
+
+### Build
+
+```
+zig build
+```
+
+### Build & Run
+
+```
+zig build run
+```
