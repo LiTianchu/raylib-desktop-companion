@@ -55,8 +55,12 @@ pub const Direction = enum {
     bottom_right,
 };
 
-pub fn computeFuelBarColor(fuel: f32) rl.Color {
-    return computeBarColor(fuel, .{ .x = 100, .y = 0.5, .z = 0.95 });
+pub fn computeFuelBarColor(state: *const PanelState, fuel: f32) rl.Color {
+    var col = computeBarColor(fuel, .{ .x = 100, .y = 0.5, .z = 0.95 });
+    if (state.should_dim_fuelbar.*) {
+        col.a = 69;
+    }
+    return col;
 }
 
 fn computeBarColor(progress: f32, full_hsv: rl.Vector3) rl.Color {
@@ -169,6 +173,7 @@ pub fn drawPlayerBars(
         const row_y = panel_rect.y + padding + @as(f32, @floatFromInt(i)) * (row_height + bar_spacing);
         rl.drawTextEx(font, bar.name, .init(panel_rect.x + padding, row_y), font_size, font_spacing, .ray_white);
         drawStyledBarPreview(
+            panel_state,
             bar.progress,
             .init(
                 panel_rect.x + padding + label_width + label_spacing,
@@ -247,6 +252,7 @@ pub const PanelState = struct {
     texture_db: *const asset.TextureDatabase,
     hover_texts: *const std.StringHashMap([:0]const u8),
     hover_text: ?[:0]const u8 = null,
+    should_dim_fuelbar: *bool,
 
     pub fn hoverRegion(self: *Self, key: []const u8, rect: rl.Rectangle) void {
         if (rl.checkCollisionPointRec(self.mouse_pos.*, rect)) {
@@ -276,6 +282,7 @@ pub fn drawGamePanel(state: *PanelState, player_state: *player.PlayerState) !voi
         state.fuel_bar_size.*.y,
     );
     drawStyledBar(
+        state,
         state.fuel.*,
         fuel_rect,
         state.fuel_bar_alpha.*,
@@ -293,11 +300,16 @@ pub fn drawTopBarBg(state: *const PanelState) !void {
     rl.drawRectangle(0, 50, state.screen_width.*, 5, .ray_white);
 }
 
-pub fn drawStyledBar(progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
+pub fn drawStyledBar(state: *const PanelState, progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color) void {
     var display_progress = std.math.clamp(progress, 0.0, 1.0);
     const old_fill = rgui.getStyle(.slider, .base_color_pressed);
 
-    rgui.setAlpha(alpha);
+    var final_alpha = alpha;
+    if (state.should_dim_fuelbar.*) {
+        final_alpha *= 0.3;
+    }
+
+    rgui.setAlpha(final_alpha);
     rgui.setStyle(.slider, .base_color_pressed, rl.colorToInt(fill_color));
 
     rgui.lock();
@@ -308,8 +320,8 @@ pub fn drawStyledBar(progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: 
     rgui.setAlpha(1.0);
 }
 
-fn drawStyledBarPreview(progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color, preview: f32) void {
-    drawStyledBar(progress, rect, alpha, fill_color);
+fn drawStyledBarPreview(state: *const PanelState, progress: f32, rect: rl.Rectangle, alpha: f32, fill_color: rl.Color, preview: f32) void {
+    drawStyledBar(state, progress, rect, alpha, fill_color);
     const current = std.math.clamp(progress, 0.0, 1.0);
     const target = std.math.clamp(preview, 0.0, 1.0);
     if (current == target) {

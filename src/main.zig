@@ -490,7 +490,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .fade_out_end_sec = 5.0,
     };
     var fuel_bar_alpha: f32 = 1.0;
-    var fuel_bar_fill_color: rl.Color = ui.computeFuelBarColor(vehicle.fuel.*);
+    var fuel_bar_fill_color: rl.Color = .white;
 
     const script_font_size: f32 = 9.3 * scale;
     const script_font_spacing: f32 = 0.4 * scale;
@@ -517,6 +517,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     const paper_color: rl.Color = .init(249, 243, 219, 255);
 
     var mouse_pos: rl.Vector2 = .init(0, 0);
+    var should_dim_fuelbar: bool = false;
 
     var hover_texts: std.StringHashMap([:0]const u8) = .init(gpa);
     defer hover_texts.deinit();
@@ -529,6 +530,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     try hover_texts.put("productivity_label", "Higher productivity equals faster writing!");
     try hover_texts.put("next_event_unlocking", "You are working on the next record.");
     try hover_texts.put("player_character", "Hey! that's yourself!");
+
     var panel_state: ui.PanelState = .{
         .screen_width = &screen_width,
         .screen_height = &screen_height,
@@ -562,6 +564,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         .story_events = &story_events,
         .texture_db = &asset_db.texture_db,
         .hover_texts = &hover_texts,
+        .should_dim_fuelbar = &should_dim_fuelbar,
     };
     // End initialize UI drawing =======================
 
@@ -649,9 +652,18 @@ pub fn main(init: std.process.Init) anyerror!void {
             try vehicle.wheel_anim_image.startNewAnimation("idle");
         }
         try vehicle.updateAnimation(delta_time);
+        var world_tint: rl.Color = .white;
+        should_dim_fuelbar = false;
+        if (!rl.isWindowFocused()) {
+            const back_pos: rl.Vector2 = background_input.getMousePosBackground();
+            if (back_pos.y > screen_height_f - 69 * scale) {
+                world_tint.a = 69;
+                should_dim_fuelbar = true;
+            }
+        }
 
         fuel_bar_alpha = if (rl.isWindowFocused()) 1.0 else ui.computeUiAlpha(fuel_bar_fade_config, time_passed - prev_input_time);
-        fuel_bar_fill_color = ui.computeFuelBarColor(vehicle.fuel.*);
+        fuel_bar_fill_color = ui.computeFuelBarColor(&panel_state, vehicle.fuel.*);
 
         // Collect draw jobs and
         draw_jobs.clearRetainingCapacity();
@@ -695,7 +707,7 @@ pub fn main(init: std.process.Init) anyerror!void {
             draw_dest,
             .{ .x = 0, .y = 0 },
             0,
-            .white,
+            world_tint,
         );
 
         // when window is focused, show the interactable game panel

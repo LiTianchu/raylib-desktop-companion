@@ -1,4 +1,5 @@
 const std = @import("std");
+const rl = @import("raylib");
 
 const Hook = *opaque {};
 const HookProc = *const fn (c_int, usize, isize) callconv(.winapi) isize;
@@ -6,8 +7,8 @@ extern "user32" fn GetAsyncKeyState(key: c_int) callconv(.winapi) c_short;
 extern "user32" fn SetWindowsHookExW(kind: c_int, callback: HookProc, module: ?*anyopaque, thread_id: u32) callconv(.winapi) ?Hook;
 extern "user32" fn CallNextHookEx(hook: ?Hook, code: c_int, message: usize, data: isize) callconv(.winapi) isize;
 extern "user32" fn UnhookWindowsHookEx(hook: Hook) callconv(.winapi) c_int;
+extern "user32" fn GetCursorPos(pos: *Win32Point) callconv(.winapi) i32;
 extern "kernel32" fn GetModuleHandleW(name: ?[*:0]const u16) callconv(.winapi) ?*anyopaque;
-
 const KeyboardHookData = extern struct {
     key: u32,
     scan_code: u32,
@@ -22,6 +23,10 @@ const MouseHookData = extern struct {
     flags: u32,
     time: u32,
     extra_info: usize,
+};
+const Win32Point = extern struct {
+    x: i32,
+    y: i32,
 };
 
 const WH_KEYBOARD_LL = 13;
@@ -181,3 +186,14 @@ pub const Listener = struct {
         return self.state.update(&pending, now);
     }
 };
+
+pub fn getMousePosBackground() rl.Vector2 {
+    var pos: Win32Point = .{ .x = 0, .y = 0 };
+    const success = GetCursorPos(&pos);
+
+    if (success == 0) {
+        return .zero();
+    }
+
+    return .init(@floatFromInt(pos.x), @floatFromInt(pos.y));
+}
