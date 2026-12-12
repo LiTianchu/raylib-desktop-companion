@@ -5,7 +5,8 @@
 **Game Title: Tiny Wasteland Chronicler**  
 **Theme: Bang!**
 
-<img src="demo/1.png" width="800" />
+<img src="demo/gif_demo.gif" width="640" />
+<img src="demo/1.png" width="640" />
 
 A narrative desktop companion set in a post-apocalyptic world where the old world vanished in a big "Bang" of civilization-ending weapon.
 
