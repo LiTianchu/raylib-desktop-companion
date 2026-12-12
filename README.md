@@ -23,6 +23,8 @@ The productivity will affect the speed of story_progress increasing.
 
 The game restores player stats, currency, story progress, and elapsed play time automatically on launch. It saves every 30 seconds and on exit to `%LOCALAPPDATA%\Tiny Wasteland Chronicler\saves\autosave.json`, keeping the previous valid save as a recovery backup. Progress advances while the game is running.
 
+<img src="demo/full.gif" width="640" />
+
 ### Tools
 
 - Programming Language: Zig 0.17
