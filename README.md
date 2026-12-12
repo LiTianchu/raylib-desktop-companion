@@ -5,6 +5,8 @@
 **Game Title: Tiny Wasteland Chronicler**  
 **Theme: Bang!**
 
+<img src="demo/1.png" width="500" />
+
 A narrative desktop companion set in a post-apocalyptic world where the old world vanished in a big "Bang" of civilization-ending weapon.
 
 The game displays a infinite side scrolling scene at the bottom of your computer screen, with procedurally generated cozy scenery.
